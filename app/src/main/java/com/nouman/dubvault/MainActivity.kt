@@ -117,21 +117,36 @@ class MainActivity : Activity() {
     }
 
     // ---------------- fonts (Space Grotesk + Inter, both OFL) ----------------
-    // Phase 11: the TTFs are downloaded at CI BUILD TIME by a Gradle
-    // task in app/build.gradle.kts (from the official google/fonts
-    // repo) straight into assets/fonts/ — they are INSIDE the APK,
-    // so the brand typeface applies on the very first launch, no
-    // runtime fetch, no "reopen the app to see them". (v0.3.0 fetched
-    // them at runtime and the owner never saw a change.)
-    private fun brandFont(assetPath: String, fallback: Typeface): Typeface {
+    // Phase 11b: the TTFs ship INSIDE the APK as base64 text assets
+    // (assets/fontdata/*.b64 — static weights served by Google Fonts:
+    // Space Grotesk 700, Inter 400) and are decoded once, on first
+    // use, into the app's private files dir. No network, no build
+    // script tricks. (v0.3.0 fetched TTFs over HTTP at runtime and
+    // the owner never saw them; every Gradle-side fetch/decode
+    // variant failed CI in ~30 s while no-font bisects went green —
+    // the decode therefore lives here, in app code, where
+    // android.util.Base64 is guaranteed to work.)
+    private fun brandFont(b64Parts: List<String>, outName: String, fallback: Typeface): Typeface {
         return try {
-            Typeface.createFromAsset(assets, assetPath) ?: fallback
+            val dir = java.io.File(filesDir, "fonts").apply { mkdirs() }
+            val out = java.io.File(dir, outName)
+            if (!out.exists() || out.length() < 10_000L) {
+                val sb = StringBuilder()
+                for (part in b64Parts) {
+                    sb.append(assets.open("fontdata/$part").bufferedReader().use { it.readText() })
+                }
+                val clean = sb.toString().replace(Regex("\\s"), "")
+                val bytes = android.util.Base64.decode(clean, android.util.Base64.DEFAULT)
+                out.writeBytes(bytes)
+            }
+            Typeface.createFromFile(out) ?: fallback
         } catch (e: Exception) { fallback }
     }
-    private val fontHead: Typeface by lazy { brandFont("fonts/space_grotesk.ttf", Typeface.DEFAULT_BOLD) }
-    private val fontHeadMed: Typeface by lazy { brandFont("fonts/space_grotesk.ttf", Typeface.DEFAULT_BOLD) }
-    private val fontBody: Typeface by lazy { brandFont("fonts/inter.ttf", Typeface.DEFAULT) }
-    private val fontBodySemi: Typeface by lazy { brandFont("fonts/inter.ttf", Typeface.DEFAULT_BOLD) }
+    private val interParts = listOf("inter_part1.b64", "inter_part2.b64", "inter_part3.b64", "inter_part4.b64")
+    private val fontHead: Typeface by lazy { brandFont(listOf("space_grotesk.b64"), "space_grotesk.ttf", Typeface.DEFAULT_BOLD) }
+    private val fontHeadMed: Typeface by lazy { brandFont(listOf("space_grotesk.b64"), "space_grotesk.ttf", Typeface.DEFAULT_BOLD) }
+    private val fontBody: Typeface by lazy { brandFont(interParts, "inter.ttf", Typeface.DEFAULT) }
+    private val fontBodySemi: Typeface by lazy { brandFont(interParts, "inter.ttf", Typeface.DEFAULT_BOLD) }
 
     private val io = Executors.newSingleThreadExecutor()
     private val quickIo = Executors.newSingleThreadExecutor()
