@@ -30,14 +30,6 @@ if (!sherpaAar.exists()) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Brand fonts: BISECT 7 - read + Base64 decode only (no write).
-// ---------------------------------------------------------------------------
-val fontAssetsDir = layout.projectDirectory.dir("src/main/assets/fonts").asFile
-val sgB64 = layout.projectDirectory.file("fontdata/space_grotesk.b64").asFile
-val sgBytes = java.util.Base64.getMimeDecoder().decode(sgB64.readText())
-println("bisect7: decoded ${sgBytes.size} bytes")
-
 android {
     namespace = "com.nouman.dubvault"
     compileSdk = 35
