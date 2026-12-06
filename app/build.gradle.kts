@@ -30,37 +30,6 @@ if (!sherpaAar.exists()) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Brand fonts (Phase 11): v0.3.0 fetched the TTFs at RUNTIME and the
-// owner never saw a change. Now they are fetched at BUILD TIME — same
-// curl pattern as the sherpa AAR — from the official google/fonts
-// GitHub repo, straight into src/main/assets/fonts/, so the TTFs are
-// inside the APK and apply on first launch. (assets/fonts/ is
-// gitignored: binaries never travel through the repo.)
-// ---------------------------------------------------------------------------
-val brandFonts = linkedMapOf(
-    "space_grotesk.ttf" to
-        "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
-    "inter.ttf" to
-        "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
-)
-val fontsDir = layout.projectDirectory.dir("src/main/assets/fonts").asFile
-for ((name, url) in brandFonts) {
-    val f = java.io.File(fontsDir, name)
-    if (!f.exists() || f.length() < 10_000L) {
-        fontsDir.mkdirs()
-        val proc = ProcessBuilder(
-            "curl", "-fL", "--retry", "3", "-o", f.absolutePath, url
-        ).redirectErrorStream(true).start()
-        val out = proc.inputStream.readBytes().toString(Charsets.UTF_8)
-        val code = proc.waitFor()
-        println("fetchBrandFont $name: curl exit=$code size=${f.length()}")
-        if (code != 0 || f.length() < 10_000L) {
-            throw GradleException("brand font $name download failed (curl exit $code): $out")
-        }
-    }
-}
-
 android {
     namespace = "com.nouman.dubvault"
     compileSdk = 35
