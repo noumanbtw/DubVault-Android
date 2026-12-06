@@ -52,6 +52,14 @@ class QuickDubService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Phase 12: channels + startForeground are the VERY FIRST
+        // statements — before intent parsing, before any file IO,
+        // before anything that could block or throw. In v0.4.0 the
+        // foreground notification was posted only after setup and on
+        // a LOW-importance channel, and the owner (permission
+        // granted!) never saw any notification at all.
+        ensureChannels()
+        startForegroundCompat(progressNotification("Starting…", 0, true))
         val uriStr = intent?.getStringExtra(EXTRA_URI) ?: ""
         pairCode = intent?.getStringExtra(EXTRA_PAIR) ?: "en-es"
         sourceName = intent?.getStringExtra(EXTRA_NAME) ?: "video.mp4"
@@ -59,8 +67,7 @@ class QuickDubService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        ensureChannels()
-        startForegroundCompat(progressNotification("Starting…", 0, true))
+        updateNotification()
         DubState.write(this, "running", "Starting", 0, pairCode, sourceName)
         startHeartbeat()
         val pair = QuickModels.pair(pairCode)
@@ -146,17 +153,35 @@ class QuickDubService : Service() {
     private fun ensureChannels() {
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            // Phase 12: NEW channel ids (…_v2). A channel's importance
+            // is frozen at first creation — v0.4.0 created the progress
+            // channel as IMPORTANCE_LOW (silent section of the shade,
+            // effectively invisible), and no later version could have
+            // raised it under the same id. Fresh ids make the new
+            // importance actually take effect on upgrade.
             if (nm.getNotificationChannel(CHANNEL_PROGRESS) == null) {
                 nm.createNotificationChannel(NotificationChannel(
-                    CHANNEL_PROGRESS, "Dub in progress", NotificationManager.IMPORTANCE_LOW
+                    CHANNEL_PROGRESS, "Dub in progress", NotificationManager.IMPORTANCE_DEFAULT
                 ).apply { description = "Live stage + progress while Quick Mode dubs on this phone." })
             }
             if (nm.getNotificationChannel(CHANNEL_RESULTS) == null) {
                 nm.createNotificationChannel(NotificationChannel(
-                    CHANNEL_RESULTS, "Dub results", NotificationManager.IMPORTANCE_DEFAULT
+                    CHANNEL_RESULTS, "Dub results", NotificationManager.IMPORTANCE_HIGH
                 ).apply { description = "Tells you when a dub is finished and ready to open." })
             }
         }
+    }
+
+    /** Re-read the grant state at POST time (Phase 12): the owner
+     *  granted POST_NOTIFICATIONS mid-run in v0.4.0, so a permission
+     *  check cached at start would be wrong in both directions. */
+    private fun notificationsAllowed(): Boolean {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (!nm.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+        return true
     }
 
     private fun progressNotification(stage: String, progress: Int, indeterminate: Boolean): Notification {
@@ -164,7 +189,7 @@ class QuickDubService : Service() {
         val pi = if (launch != null) PendingIntent.getActivity(
             this, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) else null
         val b = Notification.Builder(this, CHANNEL_PROGRESS)
-            .setSmallIcon(R.drawable.ic_logo_foreground)
+            .setSmallIcon(R.drawable.ic_stat_notify)
             .setContentTitle("DubVault — dubbing on this phone")
             .setContentText("$stage · $sourceName")
             .setOngoing(true)
@@ -184,13 +209,14 @@ class QuickDubService : Service() {
     private fun notifyResult(title: String, uri: Uri) {
         try {
             ensureChannels()
+            if (!notificationsAllowed()) return
             val intent = Intent(Intent.ACTION_VIEW)
             intent.setDataAndType(uri, "video/mp4")
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             val pi = PendingIntent.getActivity(this, uri.hashCode(), intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val n = Notification.Builder(this, CHANNEL_RESULTS)
-                .setSmallIcon(R.drawable.ic_logo_foreground)
+                .setSmallIcon(R.drawable.ic_stat_notify)
                 .setContentTitle("DubVault — dub finished")
                 .setContentText(title)
                 .setContentIntent(pi)
@@ -204,11 +230,12 @@ class QuickDubService : Service() {
     private fun notifyFailure(stage: String) {
         try {
             ensureChannels()
+            if (!notificationsAllowed()) return
             val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
             val pi = PendingIntent.getActivity(this, 1, launch,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             val n = Notification.Builder(this, CHANNEL_RESULTS)
-                .setSmallIcon(R.drawable.ic_logo_foreground)
+                .setSmallIcon(R.drawable.ic_stat_notify)
                 .setContentTitle("DubVault — dub stopped")
                 .setContentText("Stopped at $stage — open DubVault for details and Resume.")
                 .setContentIntent(pi)
@@ -282,8 +309,12 @@ class QuickDubService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_PROGRESS = "dubvault_jobs"
-        private const val CHANNEL_RESULTS = "dubvault_results"
+        // Phase 12: _v2 ids — see ensureChannels() for why the ids
+        // themselves had to change (frozen importance on upgrade).
+        // MainActivity creates/posts on these SAME ids for its
+        // UI-process backup notifications.
+        private const val CHANNEL_PROGRESS = "dubvault_jobs_v2"
+        private const val CHANNEL_RESULTS = "dubvault_results_v2"
         private const val NOTIF_PROGRESS = 4101
         private const val NOTIF_FAILURE = 4102
         const val EXTRA_URI = "uri"

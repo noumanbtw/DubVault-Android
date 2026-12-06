@@ -84,6 +84,39 @@ object ExtractLogic {
 }
 
 /**
+ * Chunk planner for Whisper transcription (Phase 12).
+ *
+ * v0.4.0 died on the owner's phone at "Listening for speech" — the
+ * first sherpa-onnx native stage. One hardening rule that falls out
+ * of that: no recognizer pass may ever hold a long stretch of audio.
+ * Transcription therefore runs in chunks of at most [MAX_CHUNK_SAMPLES]
+ * (30 s of 16 kHz mono ≈ 1.9 MB of floats): the caller reads ONE
+ * chunk from the on-disk PCM, creates a stream, decodes, releases
+ * the stream, and only then moves to the next chunk — peak RAM is
+ * bounded by the chunk size no matter how long the clip is.
+ * Pure + JVM-testable, like everything else in this file.
+ */
+object AsrChunks {
+    const val SAMPLE_RATE = 16_000
+    const val MAX_CHUNK_SAMPLES = 30 * SAMPLE_RATE // 480_000
+
+    /** Split [startSample, endSample) into consecutive
+     *  [start, end) chunk ranges of at most [maxChunk] samples.
+     *  An empty or inverted range plans to no chunks. */
+    fun plan(startSample: Long, endSample: Long, maxChunk: Int = MAX_CHUNK_SAMPLES): List<Pair<Long, Long>> {
+        if (endSample <= startSample || maxChunk <= 0) return emptyList()
+        val out = ArrayList<Pair<Long, Long>>()
+        var s = startSample
+        while (s < endSample) {
+            val e = minOf(endSample, s + maxChunk)
+            out.add(s to e)
+            s = e
+        }
+        return out
+    }
+}
+
+/**
  * Heartbeat maths for the :dub pipeline process, kept pure so the
  * UI's dead-process detection is unit-testable: the pipeline writes
  * a stage file with a heartbeat timestamp on every stage change and

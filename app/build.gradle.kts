@@ -38,8 +38,8 @@ android {
         applicationId = "com.nouman.dubvault"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.4.1"
 
         // Phones only: drop the x86/x86_64 native libs from the sherpa-onnx
         // and onnxruntime AARs so the APK stays as small as possible.

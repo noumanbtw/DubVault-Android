@@ -1,0 +1,24 @@
+<!-- Phase 12: proper status-bar small icon for notifications.
+     A small icon must be a flat, alpha-only silhouette — v0.4.0 used
+     the adaptive launcher foreground art, which is full-bleed colour
+     artwork meant to sit on its own background; as a status-bar icon
+     it renders as an indistinct blob and some OEM skins suppress it.
+     This is the DubVault waveform mark as plain white bars. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M3,10h2.6v4h-2.6z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8.2,6.5h2.6v11h-2.6z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13.4,3.5h2.6v17h-2.6z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18.6,9h2.6v6h-2.6z" />
+</vector>

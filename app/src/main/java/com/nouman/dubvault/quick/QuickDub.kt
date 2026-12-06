@@ -245,6 +245,13 @@ class QuickDub(private val context: Context) {
 
     private fun detectSpeech(root: File, pcm: MediaTools.PcmFiles, onStage: (String) -> Unit, crumb: (String) -> Unit): List<Segment> {
         stage("Listening for speech", onStage, crumb)
+        // Phase 12 substage breadcrumbs: v0.4.0 died somewhere inside
+        // this stage on the owner's phone (the first sherpa-onnx
+        // native call of the whole pipeline). Each risky native step
+        // now gets a crumb BEFORE it runs, so a repeat death names
+        // the substage — detector load vs scanning vs a specific
+        // block — instead of just "Listening for speech".
+        crumb("Listening for speech · loading detector")
         val vad = try {
             Vad(
                 context.assets,
@@ -266,6 +273,7 @@ class QuickDub(private val context: Context) {
         } catch (e: Throwable) {
             throw QuickException("Listening for speech", "The speech detector failed to start: ${e.message}", e)
         }
+        crumb("Listening for speech · detector ready")
         val raw = ArrayList<Segment>()
         try {
             // Stream the mono file in 10 s blocks; feed 512-sample windows.
@@ -290,7 +298,9 @@ class QuickDub(private val context: Context) {
                     i += n
                 }
                 blockStart += count
+                crumb("Listening for speech · scanned ${blockStart / 16000}s of ${totalMono / 16000}s")
             }
+            crumb("Listening for speech · finishing scan")
             vad.flush()
             while (!vad.empty()) {
                 val seg = vad.front()
@@ -302,6 +312,7 @@ class QuickDub(private val context: Context) {
         } finally {
             try { vad.release() } catch (e: Exception) {}
         }
+        crumb("Listening for speech · scan complete (${raw.size} speech parts)")
         val merged = ArrayList<Segment>()
         for (s in raw.sortedBy { it.startSec }) {
             val last = merged.lastOrNull()
@@ -323,6 +334,14 @@ class QuickDub(private val context: Context) {
 
     private fun transcribe(root: File, pcm: MediaTools.PcmFiles, segments: List<Segment>, srcLang: String, onStage: (String) -> Unit, crumb: (String) -> Unit) {
         stage("Transcribing", onStage, crumb)
+        // Phase 12: substage crumbs around the model load (the second
+        // unproven native step — a ~103 MB int8 Whisper pair), then
+        // CHUNKED transcription via [AsrChunks]: no recognizer pass
+        // ever sees more than 30 s of audio, each chunk gets its own
+        // stream which is released before the next chunk is read, so
+        // peak RAM stays bounded by one chunk regardless of clip or
+        // segment length.
+        crumb("Transcribing · loading Whisper model")
         val shared = File(root, "shared")
         val recognizer = try {
             OfflineRecognizer(
@@ -340,7 +359,12 @@ class QuickDub(private val context: Context) {
                             enableSegmentTimestamps = false
                         ),
                         tokens = File(shared, "tiny-tokens.txt").absolutePath,
-                        numThreads = 4,
+                        // Phase 12: 4 -> 2 threads. Whisper-tiny is
+                        // small; halving the thread pool lowers the
+                        // peak memory/CPU spike of each decode on a
+                        // phone that is also carrying FFmpeg + the
+                        // VAD/TTS native libs in the same process.
+                        numThreads = 2,
                         provider = "cpu",
                         debug = false
                     )
@@ -349,27 +373,38 @@ class QuickDub(private val context: Context) {
         } catch (e: Throwable) {
             throw QuickException("Transcribing", "The speech recogniser failed to start: ${e.message}", e)
         }
+        crumb("Transcribing · model ready")
         try {
             segments.forEachIndexed { idx, seg ->
                 onStage("Transcribing — line ${idx + 1} of ${segments.size}…")
-                crumb("Transcribing line ${idx + 1} of ${segments.size}")
                 val a = (seg.startSec * 16000).toLong().coerceIn(0, pcm.monoSamples)
                 val b = (seg.endSec * 16000).toLong().coerceIn(a, pcm.monoSamples)
                 if (b - a < 1600) return@forEachIndexed
-                val slice = MediaTools.readMonoRange(pcm.monoFile, a, (b - a).toInt())
-                try {
-                    val stream = recognizer.createStream()
+                val chunks = AsrChunks.plan(a, b)
+                val parts = ArrayList<String>()
+                chunks.forEachIndexed { ci, (cs, ce) ->
+                    crumb("Transcribing · line ${idx + 1} of ${segments.size}, part ${ci + 1} of ${chunks.size}")
+                    // One chunk in memory at a time; the stream is
+                    // released before the next chunk is even read.
+                    val slice = MediaTools.readMonoRange(pcm.monoFile, cs, (ce - cs).toInt())
                     try {
-                        stream.acceptWaveform(slice, 16_000)
-                        recognizer.decode(stream)
-                        seg.text = recognizer.getResult(stream).text.trim()
-                    } finally {
-                        stream.release()
+                        val stream = recognizer.createStream()
+                        try {
+                            stream.acceptWaveform(slice, 16_000)
+                            recognizer.decode(stream)
+                            val t = recognizer.getResult(stream).text.trim()
+                            if (t.isNotEmpty()) parts.add(t)
+                        } finally {
+                            stream.release()
+                        }
+                    } catch (e: Throwable) {
+                        throw QuickException("Transcribing",
+                            "Recognition failed on line ${idx + 1}, part ${ci + 1}: ${e.message}", e)
                     }
-                } catch (e: Throwable) {
-                    throw QuickException("Transcribing", "Recognition failed on line ${idx + 1}: ${e.message}", e)
                 }
+                seg.text = parts.joinToString(" ").trim()
             }
+            crumb("Transcribing · done")
         } finally {
             try { recognizer.release() } catch (e: Exception) {}
         }

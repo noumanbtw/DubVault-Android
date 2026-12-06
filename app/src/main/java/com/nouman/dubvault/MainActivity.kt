@@ -151,6 +151,14 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private val quickIo = Executors.newSingleThreadExecutor()
 
+    // Phase 12 notification channels — MUST match QuickDubService's
+    // ids so both processes post into the same channels.
+    private companion object {
+        const val CHANNEL_JOBS = "dubvault_jobs_v2"
+        const val CHANNEL_RESULTS = "dubvault_results_v2"
+        const val NOTIF_QUICK_FAILURE = 4102 // same id the :dub service uses — posts merge, not duplicate
+    }
+
     // shared
     private lateinit var videoName: TextView
     private var videoUri: Uri? = null
@@ -533,12 +541,25 @@ class MainActivity : Activity() {
 
     // ---------------- notifications ----------------
 
+    /** Phase 12: BOTH notification channels are created here (UI
+     *  process) as well as in QuickDubService (:dub process), with
+     *  the SAME _v2 ids, before anything posts. The _v2 ids exist
+     *  because a channel's importance is frozen at first creation:
+     *  v0.4.0's progress channel was IMPORTANCE_LOW (silent shade
+     *  section — the owner granted permission and still never saw a
+     *  notification), and no upgrade could raise it under the old
+     *  id. Progress = DEFAULT, results = HIGH. */
     private fun ensureNotificationChannel() {
         if (Build.VERSION.SDK_INT >= 26) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (nm.getNotificationChannel("dubvault_results") == null) {
+            if (nm.getNotificationChannel(CHANNEL_JOBS) == null) {
                 nm.createNotificationChannel(NotificationChannel(
-                    "dubvault_results", "Dub results", NotificationManager.IMPORTANCE_DEFAULT
+                    CHANNEL_JOBS, "Dub in progress", NotificationManager.IMPORTANCE_DEFAULT
+                ).apply { description = "Live stage + progress while Quick Mode dubs on this phone." })
+            }
+            if (nm.getNotificationChannel(CHANNEL_RESULTS) == null) {
+                nm.createNotificationChannel(NotificationChannel(
+                    CHANNEL_RESULTS, "Dub results", NotificationManager.IMPORTANCE_HIGH
                 ).apply { description = "Tells you when a dub is finished and ready to open." })
             }
         }
@@ -561,8 +582,8 @@ class MainActivity : Activity() {
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             val pi = PendingIntent.getActivity(this, uri.hashCode(), intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val n = android.app.Notification.Builder(this, "dubvault_results")
-                .setSmallIcon(R.drawable.ic_logo_foreground)
+            val n = android.app.Notification.Builder(this, CHANNEL_RESULTS)
+                .setSmallIcon(R.drawable.ic_stat_notify)
                 .setContentTitle("DubVault — dub finished")
                 .setContentText(title)
                 .setContentIntent(pi)
@@ -571,6 +592,31 @@ class MainActivity : Activity() {
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
                 .notify(uri.hashCode(), n)
         } catch (e: Exception) { /* a failed notification must not fail the dub */ }
+    }
+
+    /** Phase 12 UI-process BACKUP poster for Quick Mode outcomes.
+     *  The :dub service posts its own result/failure notifications;
+     *  when the poller here observes a terminal DubState (done /
+     *  failed / engine died), the UI posts too — same channel, same
+     *  notification id as the service where one exists, so the two
+     *  posters collapse into ONE visible notification instead of
+     *  double-posting. Two independent processes, one must land. */
+    private fun notifyQuickFailure(stage: String) {
+        try {
+            ensureNotificationChannel()
+            val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+            val pi = PendingIntent.getActivity(this, 1, launch,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val n = android.app.Notification.Builder(this, CHANNEL_RESULTS)
+                .setSmallIcon(R.drawable.ic_stat_notify)
+                .setContentTitle("DubVault — dub stopped")
+                .setContentText("Stopped at $stage — open DubVault for details and Resume.")
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .build()
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .notify(NOTIF_QUICK_FAILURE, n)
+        } catch (e: Exception) { /* a failed notification must not fail the UI */ }
     }
 
     // ---------------- error screen ----------------
@@ -601,6 +647,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCrashRecorder()
+        ensureNotificationChannel() // Phase 12: channels exist before anything can post
         window.statusBarColor = T.bgDeep
 
         val frame = FrameLayout(this)
@@ -685,7 +732,7 @@ class MainActivity : Activity() {
         // ---- About ----
         val aboutCard = card()
         sectionHeader(aboutCard, null, "About")
-        aboutCard.addView(body("DubVault v0.4.0 · No cloud, no API keys, no analytics — " +
+        aboutCard.addView(body("DubVault v0.4.1 · No cloud, no API keys, no analytics — " +
             "Forge Link talks only to your own PC; Quick Mode never leaves the phone " +
             "and now runs in its own protected process, so a bad file can never " +
             "take the app down with it.\n" +
@@ -1049,7 +1096,7 @@ class MainActivity : Activity() {
         c.addView(quickError)
         spacer(c, 6)
         c.addView(caption("Urdu → English is not in Quick Mode: no proven offline Urdu→English " +
-            "translation model exists to ship honestly (checked again for v0.4.0). " +
+            "translation model exists to ship honestly (checked again for v0.4.1). " +
             "Forge Link dubs Urdu → English on the PC."))
         root.addView(c)
     }
@@ -1224,6 +1271,7 @@ class MainActivity : Activity() {
         stage.contains("Reading") -> "🔍"
         stage.contains("Extracting") -> "🎧"
         stage.contains("Listening") -> "👂"
+        stage.contains("Transcribing") -> "🎙️"
         stage.contains("Translating") -> "🌐"
         stage.contains("Voicing") -> "🗣️"
         stage.contains("Fitting") -> "🎚️"
@@ -1260,6 +1308,7 @@ class MainActivity : Activity() {
                     "but the app survived. Full details above; tap Resume to retry."
                 quickResumeBox.visibility = View.VISIBLE
                 refreshQuickState()
+                notifyQuickFailure(stage) // Phase 12: UI-process backup poster
                 showError("Quick Mode — engine stopped at $stage", detail)
                 return
             }
@@ -1289,6 +1338,10 @@ class MainActivity : Activity() {
             quickStage.text = "✅ Done — saved to Downloads/DubVault"
             if (resultUriStr.isNotEmpty()) {
                 val savedUri = Uri.parse(resultUriStr)
+                // Phase 12: UI-process backup completion notification
+                // (the :dub service posts its own; same id/channel
+                // means they merge into one visible notification).
+                notifyResult("$srcName → $pairLabel (Quick Mode)", savedUri)
                 val open = secondaryButton("▶️ Open $resultName")
                 open.setOnClickListener { openVideo(savedUri) }
                 quickResultList.addView(open)
@@ -1309,6 +1362,7 @@ class MainActivity : Activity() {
             quickError.text = "Quick Mode stopped at $failedStage — full details shown above; the dub can be resumed."
             quickResumeBox.visibility = View.VISIBLE
             refreshQuickState()
+            notifyQuickFailure(failedStage) // Phase 12: UI-process backup poster
             showError(failedStage, detail +
                 "\n\nTip: the interrupted dub is saved — reopen the app any time and tap Resume.")
         }
