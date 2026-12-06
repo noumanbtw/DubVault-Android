@@ -1,0 +1,57 @@
+name: Build DubVault PC exe
+
+# OWNER: this file must live at .github/workflows/build-exe.yml in the
+# repo (GitHub only runs workflows from there). It is the ONLY file
+# that has to be pasted by hand - everything else is pushed for you.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'pc/**'
+      - '.github/workflows/build-exe.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install GUI build requirements
+        run: pip install -r pc/exe-app/requirements-gui.txt
+      - name: Build DubVault.exe (PyInstaller, onedir)
+        run: pyinstaller pc/exe-app/DubVault.spec --distpath dist-exe --workpath build-exe-tmp --noconfirm
+      - name: Stage the exe beside the engine (smoke layout)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path stage | Out-Null
+          Copy-Item -Recurse pc/engine stage/engine
+          Copy-Item -Recurse pc/ui stage/ui
+          Copy-Item -Recurse dist-exe/DubVault stage/DubVault
+      - name: Smoke test the built exe (--smoke)
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath stage/DubVault/DubVault.exe -ArgumentList '--smoke' -Wait -PassThru
+          Get-Content stage/DubVault/smoke_result.txt
+          if ($p.ExitCode -ne 0) { throw "DubVault.exe --smoke failed with exit code $($p.ExitCode)" }
+          if (-not (Select-String -Path stage/DubVault/smoke_result.txt -Pattern 'SMOKE OK' -Quiet)) { throw 'smoke_result.txt does not contain SMOKE OK' }
+      - name: Zip the exe bundle
+        shell: pwsh
+        run: Compress-Archive -Path dist-exe/DubVault -DestinationPath DubVault-PC-exe.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DubVault-PC-exe
+          path: DubVault-PC-exe.zip
+      - name: Attach exe zip to a build release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = "build-exe-${{ github.run_number }}"
+          gh release create $tag DubVault-PC-exe.zip --title "DubVault PC exe build ${{ github.run_number }}" --notes "DubVault.exe (customtkinter GUI, PyInstaller onedir) from commit ${{ github.sha }}. Passed the --smoke self-test in CI. Unzip into the DubVault folder (next to engine/, ui/, venv/) and run DubVault/DubVault.exe - or run setup.bat from DubVault-PC-v1.zip for the full install."
