@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material-3-inspired dark theme on the framework theme:
+         seed colour #4F7CFF (same accent as the DubVault PC UI),
+         surfaces #0F1115 / #171A21, text #E8EAF0 / #9AA3B2. -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0F1115</item>
+        <item name="android:colorAccent">#4F7CFF</item>
+        <item name="android:textColorPrimary">#E8EAF0</item>
+        <item name="android:textColorSecondary">#9AA3B2</item>
+        <item name="android:statusBarColor">#0F1115</item>
+        <item name="android:navigationBarColor">#0F1115</item>
+        <item name="android:fontFamily">sans</item>
+    </style>
+</resources>
