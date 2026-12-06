@@ -1,0 +1,6 @@
+Piper voices land in this folder.
+setup.bat pre-downloads the voices for the proven languages
+(Urdu, Hindi, Spanish, Turkish, French, Arabic) plus English
+(about 63 MB each) from the official rhasspy/piper-voices repo.
+Voices for the other languages download automatically the first
+time you dub into that language.
