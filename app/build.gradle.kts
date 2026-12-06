@@ -37,41 +37,54 @@ if (!sherpaAar.exists()) {
 // first launch. (assets/fonts/*.ttf is gitignored: binaries never
 // travel through the repo.)
 //
-// Phase 11b: the first version of this block (map + loop + github raw /
-// jsDelivr URLs) hard-failed every CI run in ~35 s while the bisect
-// without it (run #112) went green. This version copies the proven
-// sherpa-onnx fetch above verbatim - two plain sequential downloads
-// from fonts.gstatic.com (Google's font CDN) - and only fails the
-// build if a download actually fails.
+// Phase 11b: earlier versions of this block failed every CI run in
+// ~30 s. One proven bug: redeclaring the sherpa block's top-level
+// val proc / out / code names is a Kotlin script compile error, so
+// every name below is unique. Downloads try several font hosts and
+// only fail the build if ALL of them fail.
 // ---------------------------------------------------------------------------
-val fontsDir = layout.projectDirectory.dir("src/main/assets/fonts").asFile
-val spaceGroteskFile = java.io.File(fontsDir, "space_grotesk.ttf")
-if (!spaceGroteskFile.exists() || spaceGroteskFile.length() < 10_000L) {
-    fontsDir.mkdirs()
-    val proc = ProcessBuilder(
-        "curl", "-sfL", "--retry", "3", "-o", spaceGroteskFile.absolutePath,
-        "https://fonts.gstatic.com/s/spacegrotesk/v22/V8mQoQDjQSkFtoMM3T6r8E7mF71Q-gOoraIAEj4PVksj.ttf"
-    ).redirectErrorStream(true).start()
-    val out = proc.inputStream.readBytes().toString(Charsets.UTF_8)
-    val code = proc.waitFor()
-    println("fetchSpaceGrotesk: curl exit=$code size=${spaceGroteskFile.length()}")
-    if (code != 0 || spaceGroteskFile.length() < 10_000L) {
-        throw GradleException("Space Grotesk download failed (curl exit $code): $out")
+val fontAssetsDir = layout.projectDirectory.dir("src/main/assets/fonts").asFile
+
+val sgFile = java.io.File(fontAssetsDir, "space_grotesk.ttf")
+if (!sgFile.exists() || sgFile.length() < 10_000L) {
+    fontAssetsDir.mkdirs()
+    val sgUrls = listOf(
+        "https://fonts.gstatic.com/s/spacegrotesk/v22/V8mQoQDjQSkFtoMM3T6r8E7mF71Q-gOoraIAEj4PVksj.ttf",
+        "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf"
+    )
+    var sgOk = false
+    for (sgUrl in sgUrls) {
+        val sgProc = ProcessBuilder(
+            "curl", "-sfL", "--retry", "2", "-o", sgFile.absolutePath, sgUrl
+        ).redirectErrorStream(true).start()
+        sgProc.inputStream.readBytes()
+        val sgCode = sgProc.waitFor()
+        println("fetchSpaceGrotesk $sgUrl: curl exit=$sgCode size=${sgFile.length()}")
+        if (sgCode == 0 && sgFile.length() >= 10_000L) { sgOk = true; break }
     }
+    if (!sgOk) throw GradleException("Space Grotesk download failed on all hosts")
 }
-val interFile = java.io.File(fontsDir, "inter.ttf")
-if (!interFile.exists() || interFile.length() < 10_000L) {
-    fontsDir.mkdirs()
-    val proc = ProcessBuilder(
-        "curl", "-sfL", "--retry", "3", "-o", interFile.absolutePath,
-        "https://fonts.gstatic.com/s/inter/v20/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf"
-    ).redirectErrorStream(true).start()
-    val out = proc.inputStream.readBytes().toString(Charsets.UTF_8)
-    val code = proc.waitFor()
-    println("fetchInter: curl exit=$code size=${interFile.length()}")
-    if (code != 0 || interFile.length() < 10_000L) {
-        throw GradleException("Inter download failed (curl exit $code): $out")
+
+val inFile = java.io.File(fontAssetsDir, "inter.ttf")
+if (!inFile.exists() || inFile.length() < 10_000L) {
+    fontAssetsDir.mkdirs()
+    val inUrls = listOf(
+        "https://fonts.gstatic.com/s/inter/v20/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf",
+        "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
+    )
+    var inOk = false
+    for (inUrl in inUrls) {
+        val inProc = ProcessBuilder(
+            "curl", "-sfL", "--retry", "2", "-o", inFile.absolutePath, inUrl
+        ).redirectErrorStream(true).start()
+        inProc.inputStream.readBytes()
+        val inCode = inProc.waitFor()
+        println("fetchInter $inUrl: curl exit=$inCode size=${inFile.length()}")
+        if (inCode == 0 && inFile.length() >= 10_000L) { inOk = true; break }
     }
+    if (!inOk) throw GradleException("Inter download failed on all hosts")
 }
 
 android {
