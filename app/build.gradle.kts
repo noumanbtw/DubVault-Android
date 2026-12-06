@@ -31,11 +31,19 @@ if (!sherpaAar.exists()) {
 }
 
 // ---------------------------------------------------------------------------
-// Brand fonts: BISECT no-op (diagnosing the ~30 s CI failure). Declares
-// the assets dir only - no reads, no writes, no decode.
+// Brand fonts: BISECT 4 - Space Grotesk decode half only (Inter half
+// removed) to isolate the CI failure inside the decode block.
 // ---------------------------------------------------------------------------
 val fontAssetsDir = layout.projectDirectory.dir("src/main/assets/fonts").asFile
-println("fontBlockBisect: dir exists=${fontAssetsDir.exists()}")
+val sgB64 = layout.projectDirectory.file("fontdata/space_grotesk.b64").asFile
+val sgOutFile = java.io.File(fontAssetsDir, "space_grotesk.ttf")
+if (sgOutFile.length() < 10_000L) {
+    fontAssetsDir.mkdirs()
+    val sgBytes = java.util.Base64.getMimeDecoder().decode(sgB64.readText())
+    sgOutFile.writeBytes(sgBytes)
+    println("brandFont space_grotesk.ttf decoded: ${sgOutFile.length()} bytes")
+    if (sgOutFile.length() < 10_000L) throw GradleException("Space Grotesk decode failed")
+}
 
 android {
     namespace = "com.nouman.dubvault"
