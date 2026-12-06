@@ -37,39 +37,40 @@ if (!sherpaAar.exists()) {
 // first launch. (assets/fonts/*.ttf is gitignored: binaries never
 // travel through the repo.)
 //
-// Phase 11b fix: the original single-source github.com/raw fetch
-// hard-failed CI configuration (runs #109/#111 died in ~32 s; the
-// bisect without this block, run #112, went green). Each font now
-// tries several mirrors and only fails the build if ALL of them fail.
+// Phase 11b: the first version of this block (map + loop + github raw /
+// jsDelivr URLs) hard-failed every CI run in ~35 s while the bisect
+// without it (run #112) went green. This version copies the proven
+// sherpa-onnx fetch above verbatim - two plain sequential downloads
+// from fonts.gstatic.com (Google's font CDN) - and only fails the
+// build if a download actually fails.
 // ---------------------------------------------------------------------------
-val brandFonts = linkedMapOf(
-    "space_grotesk.ttf" to listOf(
-        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
-        "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf"
-    ),
-    "inter.ttf" to listOf(
-        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
-        "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
-    )
-)
 val fontsDir = layout.projectDirectory.dir("src/main/assets/fonts").asFile
-for ((name, urls) in brandFonts) {
-    val f = java.io.File(fontsDir, name)
-    if (!f.exists() || f.length() < 10_000L) {
-        fontsDir.mkdirs()
-        var fetched = false
-        for (url in urls) {
-            val proc = ProcessBuilder(
-                "curl", "-sfL", "--retry", "3", "-o", f.absolutePath, url
-            ).redirectErrorStream(true).start()
-            val out = proc.inputStream.readBytes().toString(Charsets.UTF_8)
-            val code = proc.waitFor()
-            println("fetchBrandFont $name from $url: curl exit=$code size=${f.length()}")
-            if (code == 0 && f.length() >= 10_000L) { fetched = true; break }
-        }
-        if (!fetched) {
-            throw GradleException("brand font $name download failed on all mirrors")
-        }
+val spaceGroteskFile = java.io.File(fontsDir, "space_grotesk.ttf")
+if (!spaceGroteskFile.exists() || spaceGroteskFile.length() < 10_000L) {
+    fontsDir.mkdirs()
+    val proc = ProcessBuilder(
+        "curl", "-sfL", "--retry", "3", "-o", spaceGroteskFile.absolutePath,
+        "https://fonts.gstatic.com/s/spacegrotesk/v22/V8mQoQDjQSkFtoMM3T6r8E7mF71Q-gOoraIAEj4PVksj.ttf"
+    ).redirectErrorStream(true).start()
+    val out = proc.inputStream.readBytes().toString(Charsets.UTF_8)
+    val code = proc.waitFor()
+    println("fetchSpaceGrotesk: curl exit=$code size=${spaceGroteskFile.length()}")
+    if (code != 0 || spaceGroteskFile.length() < 10_000L) {
+        throw GradleException("Space Grotesk download failed (curl exit $code): $out")
+    }
+}
+val interFile = java.io.File(fontsDir, "inter.ttf")
+if (!interFile.exists() || interFile.length() < 10_000L) {
+    fontsDir.mkdirs()
+    val proc = ProcessBuilder(
+        "curl", "-sfL", "--retry", "3", "-o", interFile.absolutePath,
+        "https://fonts.gstatic.com/s/inter/v20/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf"
+    ).redirectErrorStream(true).start()
+    val out = proc.inputStream.readBytes().toString(Charsets.UTF_8)
+    val code = proc.waitFor()
+    println("fetchInter: curl exit=$code size=${interFile.length()}")
+    if (code != 0 || interFile.length() < 10_000L) {
+        throw GradleException("Inter download failed (curl exit $code): $out")
     }
 }
 
