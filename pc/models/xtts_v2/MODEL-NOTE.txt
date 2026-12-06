@@ -1,0 +1,9 @@
+XTTS-v2 model folder
+====================
+This folder ships with the small model files only:
+  config.json, vocab.json, mel_stats.pth, speakers_xtts.pth
+
+The big weights file, model.pth (about 1.87 GB), is NOT in the zip.
+setup.bat downloads it automatically from the official Hugging Face
+repo (coqui/XTTS-v2) - see tools/setup_xtts.py. The download resumes
+if interrupted; just run setup.bat again.
