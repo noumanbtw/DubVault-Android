@@ -1,1 +1,11 @@
-Rm9udHMgYnVuZGxlZCB3aXRoIER1YlZhdWx0IChhbGwgU0lMIE9wZW4gRm9udCBMaWNlbnNlIDEuMSk6CgotIFNwYWNlIEdyb3Rlc2sgKGhlYWRpbmdzKSDigJQgQ29weXJpZ2h0IFRoZSBTcGFjZSBHcm90ZXNrIFByb2plY3QgQXV0aG9ycy4KICBodHRwczovL2dpdGh1Yi5jb20vZmxvcmlhbmthcnN0ZW4vc3BhY2UtZ3JvdGVzayDigJQgT0ZMIDEuMS4KLSBJbnRlciAoYm9keSkg4oCUIENvcHlyaWdodCBUaGUgSW50ZXIgUHJvamVjdCBBdXRob3JzLgogIGh0dHBzOi8vZ2l0aHViLmNvbS9yc21zL2ludGVyIOKAlCBPRkwgMS4xLgoKU3RhdGljIFRURiBidWlsZHMgdmlhIEZvbnRzb3VyY2UgKGh0dHBzOi8vZm9udHNvdXJjZS5vcmcpLgo=
+DubVault brand fonts (both SIL Open Font License 1.1):
+
+- Space Grotesk (headings) — Copyright The Space Grotesk Project Authors.
+  https://github.com/floriankarsten/space-grotesk — OFL 1.1.
+- Inter (body) — Copyright The Inter Project Authors.
+  https://github.com/rsms/inter — OFL 1.1.
+
+The font files are not inside the APK. On first launch the app downloads
+the official variable TTFs once from the google/fonts GitHub repository
+(ofl/spacegrotesk, ofl/inter) into private app storage and uses them from
+the next launch on. Offline or before the download, system fonts are used.
