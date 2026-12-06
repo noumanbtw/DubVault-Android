@@ -31,43 +31,11 @@ if (!sherpaAar.exists()) {
 }
 
 // ---------------------------------------------------------------------------
-// Brand fonts (Phase 11): v0.3.0 fetched the TTFs at RUNTIME and the
-// owner never saw a change. Now the TTFs are INSIDE the APK (decoded
-// into src/main/assets/fonts/ at build time) and apply on first
-// launch. (assets/fonts/*.ttf is gitignored: binaries never travel
-// through the repo as binaries.)
-//
-// Phase 11b: every curl-based version of this fetch failed CI in
-// ~30 s (runs #109-#115) while the no-fetch bisect (#112) was green -
-// the CI runner cannot reach the font hosts. The fonts now travel
-// WITH the repo as base64 text (app/fontdata/*.b64, static weights
-// from Google Fonts: Space Grotesk 700 + Inter 400, both OFL) and
-// are decoded during script evaluation. No network involved.
+// Brand fonts: BISECT no-op (diagnosing the ~30 s CI failure). Declares
+// the assets dir only - no reads, no writes, no decode.
 // ---------------------------------------------------------------------------
 val fontAssetsDir = layout.projectDirectory.dir("src/main/assets/fonts").asFile
-
-val sgB64 = layout.projectDirectory.file("fontdata/space_grotesk.b64").asFile
-val sgOutFile = java.io.File(fontAssetsDir, "space_grotesk.ttf")
-if (sgOutFile.length() < 10_000L) {
-    fontAssetsDir.mkdirs()
-    val sgBytes = java.util.Base64.getMimeDecoder().decode(sgB64.readText())
-    sgOutFile.writeBytes(sgBytes)
-    println("brandFont space_grotesk.ttf decoded: ${sgOutFile.length()} bytes")
-    if (sgOutFile.length() < 10_000L) throw GradleException("Space Grotesk decode failed")
-}
-
-val inOutFile = java.io.File(fontAssetsDir, "inter.ttf")
-if (inOutFile.length() < 10_000L) {
-    fontAssetsDir.mkdirs()
-    val inText = StringBuilder()
-    for (inPart in 1..4) {
-        inText.append(layout.projectDirectory.file("fontdata/inter_part$inPart.b64").asFile.readText())
-    }
-    val inBytes = java.util.Base64.getMimeDecoder().decode(inText.toString())
-    inOutFile.writeBytes(inBytes)
-    println("brandFont inter.ttf decoded: ${inOutFile.length()} bytes")
-    if (inOutFile.length() < 10_000L) throw GradleException("Inter decode failed")
-}
+println("fontBlockBisect: dir exists=${fontAssetsDir.exists()}")
 
 android {
     namespace = "com.nouman.dubvault"
