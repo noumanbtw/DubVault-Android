@@ -5,3 +5,6 @@ build/
 app/build/
 *.keystore
 keystore.properties
+
+# Fetched by the build itself (Gradle downloads it during configuration)
+app/libs/
