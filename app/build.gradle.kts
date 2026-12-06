@@ -30,6 +30,37 @@ if (!sherpaAar.exists()) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Brand fonts (Phase 11): v0.3.0 fetched the TTFs at RUNTIME and the
+// owner never saw a change. Now they are fetched at BUILD TIME — same
+// curl pattern as the sherpa AAR — from the official google/fonts
+// GitHub repo, straight into src/main/assets/fonts/, so the TTFs are
+// inside the APK and apply on first launch. (assets/fonts/ is
+// gitignored: binaries never travel through the repo.)
+// ---------------------------------------------------------------------------
+val brandFonts = linkedMapOf(
+    "space_grotesk.ttf" to
+        "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
+    "inter.ttf" to
+        "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
+)
+val fontsDir = layout.projectDirectory.dir("src/main/assets/fonts").asFile
+for ((name, url) in brandFonts) {
+    val f = java.io.File(fontsDir, name)
+    if (!f.exists() || f.length() < 10_000L) {
+        fontsDir.mkdirs()
+        val proc = ProcessBuilder(
+            "curl", "-fL", "--retry", "3", "-o", f.absolutePath, url
+        ).redirectErrorStream(true).start()
+        val out = proc.inputStream.readBytes().toString(Charsets.UTF_8)
+        val code = proc.waitFor()
+        println("fetchBrandFont $name: curl exit=$code size=${f.length()}")
+        if (code != 0 || f.length() < 10_000L) {
+            throw GradleException("brand font $name download failed (curl exit $code): $out")
+        }
+    }
+}
+
 android {
     namespace = "com.nouman.dubvault"
     compileSdk = 35
@@ -43,6 +74,9 @@ android {
 
         // Phones only: drop the x86/x86_64 native libs from the sherpa-onnx
         // and onnxruntime AARs so the APK stays as small as possible.
+        // NOTE (Phase 11): the FFmpegKit AAR ships arm64-v8a + x86_64
+        // only, so arm64-v8a is where FFmpeg extraction works; the
+        // armeabi-v7a slice keeps the legacy MediaCodec fallback.
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -73,6 +107,9 @@ android {
             // 1.13.x builds against the onnxruntime 1.24.x C API that the
             // Maven artifact below provides); keep one copy.
             pickFirsts += listOf("lib/arm64-v8a/libonnxruntime.so", "lib/armeabi-v7a/libonnxruntime.so", "lib/x86/libonnxruntime.so", "lib/x86_64/libonnxruntime.so")
+            // Phase 11: FFmpegKit also ships a libc++_shared.so (and so
+            // does sherpa-onnx) — keep one copy per ABI.
+            pickFirsts += listOf("lib/arm64-v8a/libc++_shared.so", "lib/armeabi-v7a/libc++_shared.so", "lib/x86_64/libc++_shared.so")
             // All native libs here are prebuilt release libraries from the
             // sherpa-onnx / onnxruntime AARs. Keeping their debug symbols
             // means AGP never needs an NDK just to strip them.
@@ -94,5 +131,10 @@ dependencies {
     implementation(files("libs/sherpa-onnx-$sherpaVersion.aar")) // ASR (Whisper) + VAD + Piper TTS
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.24.3") // Opus-MT translation
     implementation("org.apache.commons:commons-compress:1.27.1") // tar.bz2 model packs (Piper voices)
+    // Phase 11: FFmpeg for probe/extract/mux — arthenica retired
+    // FFmpegKit in 2025; this is the maintained drop-in fork (same
+    // com.arthenica.ffmpegkit API), published on Maven Central, LGPL.
+    // Full build = every codec social apps use (HEVC, AV1, Opus…).
+    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.7")
+    implementation("com.arthenica:smart-exception-java:0.2.1") // FFmpegKit runtime dep (fork POM omits it)
 }
-
