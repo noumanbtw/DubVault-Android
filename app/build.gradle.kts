@@ -41,11 +41,6 @@ android {
         versionCode = 2
         versionName = "0.2.0"
 
-        // Phones only: drop the x86/x86_64 native libs from the sherpa-onnx
-        // and onnxruntime AARs so the APK stays as small as possible.
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-        }
     }
 
     buildTypes {
@@ -63,18 +58,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    packaging {
-        jniLibs {
-            // Native libs are extracted at install time; sherpa-onnx expects
-            // its .so files in the extracted native lib dir.
-            useLegacyPackaging = true
-            // sherpa-onnx and onnxruntime-android each ship a
-            // libonnxruntime.so. They are the same library (sherpa-onnx
-            // 1.13.x builds against the onnxruntime 1.24.x C API that the
-            // Maven artifact below provides); keep one copy.
-            pickFirsts += listOf("lib/arm64-v8a/libonnxruntime.so", "lib/armeabi-v7a/libonnxruntime.so")
-        }
-    }
 }
 
 kotlin {
