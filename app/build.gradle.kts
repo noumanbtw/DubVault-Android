@@ -72,7 +72,7 @@ android {
             // libonnxruntime.so. They are the same library (sherpa-onnx
             // 1.13.x builds against the onnxruntime 1.24.x C API that the
             // Maven artifact below provides); keep one copy.
-            pickFirsts += listOf("lib/arm64-v8a/libonnxruntime.so", "lib/armeabi-v7a/libonnxruntime.so")
+            pickFirsts += listOf("lib/arm64-v8a/libonnxruntime.so", "lib/armeabi-v7a/libonnxruntime.so", "lib/x86/libonnxruntime.so", "lib/x86_64/libonnxruntime.so")
             // All native libs here are prebuilt release libraries from the
             // sherpa-onnx / onnxruntime AARs. Keeping their debug symbols
             // means AGP never needs an NDK just to strip them.
@@ -96,19 +96,3 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1") // tar.bz2 model packs (Piper voices)
 }
 
-// TEMP-DIAG (removed before delivery): job logs need auth this environment
-// does not have, so print the failure as workflow-command annotations,
-// which are readable through the public checks API.
-gradle.buildFinished {
-    val f = failure
-    if (f != null) {
-        var t: Throwable? = f
-        var depth = 0
-        while (t != null && depth < 8) {
-            val msg = (t.message ?: t.toString()).replace('\n', ' ').take(700)
-            println("::error ::DIAG[$depth] ${t.javaClass.name}: $msg")
-            t = t.cause
-            depth++
-        }
-    }
-}
