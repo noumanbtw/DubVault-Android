@@ -30,6 +30,49 @@ if (!sherpaAar.exists()) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Brand fonts (Phase 11): v0.3.0 fetched the TTFs at RUNTIME and the
+// owner never saw a change. Now they are fetched at BUILD TIME into
+// src/main/assets/fonts/, so the TTFs are inside the APK and apply on
+// first launch. (assets/fonts/*.ttf is gitignored: binaries never
+// travel through the repo.)
+//
+// Phase 11b fix: the original single-source github.com/raw fetch
+// hard-failed CI configuration (runs #109/#111 died in ~32 s; the
+// bisect without this block, run #112, went green). Each font now
+// tries several mirrors and only fails the build if ALL of them fail.
+// ---------------------------------------------------------------------------
+val brandFonts = linkedMapOf(
+    "space_grotesk.ttf" to listOf(
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
+        "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf"
+    ),
+    "inter.ttf" to listOf(
+        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
+        "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
+    )
+)
+val fontsDir = layout.projectDirectory.dir("src/main/assets/fonts").asFile
+for ((name, urls) in brandFonts) {
+    val f = java.io.File(fontsDir, name)
+    if (!f.exists() || f.length() < 10_000L) {
+        fontsDir.mkdirs()
+        var fetched = false
+        for (url in urls) {
+            val proc = ProcessBuilder(
+                "curl", "-sfL", "--retry", "3", "-o", f.absolutePath, url
+            ).redirectErrorStream(true).start()
+            val out = proc.inputStream.readBytes().toString(Charsets.UTF_8)
+            val code = proc.waitFor()
+            println("fetchBrandFont $name from $url: curl exit=$code size=${f.length()}")
+            if (code == 0 && f.length() >= 10_000L) { fetched = true; break }
+        }
+        if (!fetched) {
+            throw GradleException("brand font $name download failed on all mirrors")
+        }
+    }
+}
+
 android {
     namespace = "com.nouman.dubvault"
     compileSdk = 35
