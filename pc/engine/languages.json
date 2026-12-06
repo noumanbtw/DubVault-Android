@@ -1,0 +1,128 @@
+{
+ "ar": {
+  "argos": "ar",
+  "name": "Arabic",
+  "piper_voice": "ar_JO-kareem-medium",
+  "whisper": "ar",
+  "status": "proven"
+ },
+ "en": {
+  "argos": "en",
+  "name": "English",
+  "piper_voice": "en_US-lessac-medium",
+  "whisper": "en",
+  "status": "source"
+ },
+ "es": {
+  "argos": "es",
+  "name": "Spanish",
+  "piper_voice": "es_ES-davefx-medium",
+  "whisper": "es",
+  "status": "proven"
+ },
+ "fr": {
+  "argos": "fr",
+  "name": "French",
+  "piper_voice": "fr_FR-siwis-medium",
+  "whisper": "fr",
+  "status": "proven"
+ },
+ "hi": {
+  "argos": "hi",
+  "name": "Hindi",
+  "piper_voice": "hi_IN-pratham-medium",
+  "whisper": "hi",
+  "status": "proven"
+ },
+ "tr": {
+  "argos": "tr",
+  "name": "Turkish",
+  "piper_voice": "tr_TR-dfki-medium",
+  "whisper": "tr",
+  "status": "proven"
+ },
+ "ur": {
+  "argos": "ur",
+  "name": "Urdu",
+  "piper_voice": "ur_PK-fasih-medium",
+  "whisper": "ur",
+  "status": "proven"
+ },
+ "de": {
+  "argos": "de",
+  "name": "German",
+  "piper_voice": "de_DE-kerstin-medium",
+  "whisper": "de",
+  "status": "available"
+ },
+ "it": {
+  "argos": "it",
+  "name": "Italian",
+  "piper_voice": "it_IT-paola-medium",
+  "whisper": "it",
+  "status": "available"
+ },
+ "pt": {
+  "argos": "pt",
+  "name": "Portuguese",
+  "piper_voice": "pt_BR-faber-medium",
+  "whisper": "pt",
+  "status": "available"
+ },
+ "ru": {
+  "argos": "ru",
+  "name": "Russian",
+  "piper_voice": "ru_RU-dmitri-medium",
+  "whisper": "ru",
+  "status": "available"
+ },
+ "ja": {
+  "argos": "ja",
+  "name": "Japanese",
+  "piper_voice": "ja_JP-hi_fi_captain-medium",
+  "whisper": "ja",
+  "status": "available"
+ },
+ "ko": {
+  "argos": "ko",
+  "name": "Korean",
+  "piper_voice": "ko_KR-kss-medium",
+  "whisper": "ko",
+  "status": "available"
+ },
+ "zh": {
+  "argos": "zh",
+  "name": "Chinese",
+  "piper_voice": "zh_CN-huayan-medium",
+  "whisper": "zh",
+  "status": "available"
+ },
+ "pl": {
+  "argos": "pl",
+  "name": "Polish",
+  "piper_voice": "pl_PL-gosia-medium",
+  "whisper": "pl",
+  "status": "available"
+ },
+ "nl": {
+  "argos": "nl",
+  "name": "Dutch",
+  "piper_voice": "nl_BE-nathalie-medium",
+  "whisper": "nl",
+  "status": "available"
+ },
+ "cs": {
+  "argos": "cs",
+  "name": "Czech",
+  "piper_voice": "cs_CZ-jirka-medium",
+  "whisper": "cs",
+  "status": "available"
+ },
+ "hu": {
+  "argos": "hu",
+  "name": "Hungarian",
+  "piper_voice": "hu_HU-anna-medium",
+  "whisper": "hu",
+  "status": "available"
+ }
+}
