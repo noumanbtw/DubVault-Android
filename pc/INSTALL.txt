@@ -1,0 +1,112 @@
+============================================================
+ DubVault for Windows - INSTALL
+ Designed & Developed by M Nouman
+============================================================
+
+DubVault dubs videos into other languages ON YOUR PC.
+No accounts, no API keys, nothing is uploaded anywhere.
+Same-voice cloning included (XTTS-v2). Fully offline after setup.
+
+------------------------------------------------------------
+ BEFORE YOU START
+------------------------------------------------------------
+- Windows 10 or 11, 64-bit.
+- Internet for the one-time setup downloads: ABOUT 7 GB total
+  (Python packages ~2 GB, translation packs ~1.7 GB, the
+  same-voice model 1.87 GB, voices ~0.45 GB, speech models
+  ~0.8 GB). After setup, DubVault works OFFLINE.
+- Keep ABOUT 15 GB free disk space (downloads + installed size).
+- Setup takes a while on a normal connection. Everything
+  resumes if interrupted - just run setup.bat again.
+
+------------------------------------------------------------
+ INSTALL - 3 STEPS
+------------------------------------------------------------
+STEP 1. Unzip DubVault-PC-v1.zip anywhere, e.g. C:\DubVault
+        (avoid folders with special characters in the name).
+
+STEP 2. Double-click  setup.bat
+        - It checks for Python 3.11/3.12. If missing, it stops
+          and tells you to install Python 3.12 from
+          python.org (tick "Add python.exe to PATH").
+          NOTE: Python 3.13+ does NOT work with DubVault yet.
+        - It checks for ffmpeg (tries to install it for you).
+        - It builds two Python environments and downloads
+          all models, voices and translation packs.
+        - It finishes with a real one-line clone test.
+        - SUCCESS looks like:   SETUP SUCCESS
+        - FAILURE looks like:   SETUP FAILED at step: ...
+          The message names the exact step. Fix what it says
+          (usually: internet dropped) and run setup.bat again.
+
+STEP 3. Run DubVault - pick your way:
+        A) Desktop app:  DubVault.exe
+           (inside the DubVault folder from the exe download -
+           see "THE DESKTOP APP" below)
+        B) Web UI:       start-dubvault.bat
+           Opens DubVault in your browser at 127.0.0.1:8765.
+           Only usable on this PC.
+        C) Phone mode:   start-forge-link.bat  (next section)
+
+------------------------------------------------------------
+ CONNECT THE ANDROID APP (FORGE LINK)
+------------------------------------------------------------
+STEP 4. Connect the PC and the phone to the SAME Wi-Fi.
+
+STEP 5. Double-click  start-forge-link.bat
+        It prints lines like:
+            enter THIS in the app:  192.168.100.42:8765
+        In the DubVault Android app, type that address and
+        tap "Test connection" - it should say Connected.
+        Keep the black window OPEN while dubbing from the phone.
+
+STEP 6. FIREWALL (only if Test Connection fails):
+        The first time, Windows may ask "Allow Python to
+        communicate on Private networks?" - click Allow.
+        NO POPUP? Do it manually:
+          Windows Security > Firewall & network protection >
+          "Allow an app through firewall" > Change settings >
+          find "Python" in the list > tick the PRIVATE box > OK.
+        Python not in the list? "Allow another app" > Browse to
+          C:\DubVault\venv\Scripts\python.exe  (your DubVault
+          folder) > Add > tick Private > OK.
+        Then close and re-open start-forge-link.bat.
+
+------------------------------------------------------------
+ THE DESKTOP APP (DubVault.exe)
+------------------------------------------------------------
+The desktop app is built separately (it cannot be made inside
+this zip). Once its download is ready:
+  1. Unzip DubVault-PC-exe.zip INTO this same DubVault folder.
+  2. Open the new "DubVault" folder and double-click
+     DubVault.exe.
+  3. The app needs setup.bat to have been run once (it drives
+     the same engine). If it says "Engine not installed yet",
+     run setup.bat first.
+
+------------------------------------------------------------
+ HONEST NOTES (read once)
+------------------------------------------------------------
+- Urdu: PLAIN voice only. XTTS has no Urdu, and no local Urdu
+  cloning model is proven yet - DubVault will never fake it.
+  Urdu dubs still work fully with the native Urdu voice.
+- Japanese: translation + plain voice work; same-voice clone
+  for Japanese is not proven (dictionary issue on the build
+  machine) - the app labels tiers honestly, trust the labels.
+- "Multi-speaker" and "tone shift" are experimental extras
+  that relied on a separate research install; they are NOT
+  part of this Windows package. The checkbox is in the web UI
+  for the build-machine setup only - on Windows it will simply
+  log that it is unavailable and dub single-speaker as usual.
+- Dubbing speed: this is CPU software. On the build machine a
+  41-second video took ~17 minutes to clone-dub (Spanish).
+  Plain-voice dubs are much faster. Longer videos take longer;
+  that is the honest price of free, local, private dubbing.
+- Outputs land in the "output" folder inside DubVault
+  (web UI jobs: output\ui-jobs, desktop app: output\gui-jobs).
+- Your dubbed videos, SRT captions and editable scripts are
+  saved per job. Edit a line in the script and re-render just
+  that line from the command line - see README.md.
+
+Problems? Run setup.bat again first - it fixes most things.
+============================================================
