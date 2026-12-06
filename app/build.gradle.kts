@@ -65,8 +65,6 @@ android {
             // Native libs are extracted at install time; sherpa-onnx expects
             // its .so files in the extracted native lib dir.
             useLegacyPackaging = true
-        }
-        resources {
             // sherpa-onnx and onnxruntime-android each ship a
             // libonnxruntime.so. They are the same library (sherpa-onnx
             // 1.13.x builds against the onnxruntime 1.24.x C API that the
