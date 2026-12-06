@@ -20,6 +20,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.view.Gravity
@@ -39,8 +41,11 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import com.nouman.dubvault.quick.DubState
 import com.nouman.dubvault.quick.QuickDub
+import com.nouman.dubvault.quick.QuickDubService
 import com.nouman.dubvault.quick.QuickModels
+import com.nouman.dubvault.quick.StageHeartbeat
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -95,6 +100,12 @@ class MainActivity : Activity() {
         val primary = Color.parseColor("#4F7CFF")
         val primaryDeep = Color.parseColor("#2B4BD8")
         val accent = Color.parseColor("#38BDF8")
+        // Phase 11 bolder design: colour-coded mode accents —
+        // Forge Link = violet (PC power), Quick Mode = teal (on-device).
+        val forgeA = Color.parseColor("#8B7CFF")
+        val forgeB = Color.parseColor("#5B3DF0")
+        val quickA = Color.parseColor("#2DD4A7")
+        val quickB = Color.parseColor("#0E9F7A")
         val primaryContainer = Color.parseColor("#22335C")
         val onPrimaryContainer = Color.parseColor("#B9CCFF")
         val success = Color.parseColor("#6BD99A")
@@ -106,47 +117,21 @@ class MainActivity : Activity() {
     }
 
     // ---------------- fonts (Space Grotesk + Inter, both OFL) ----------------
-    // The GitHub route used to ship this app cannot carry binary files,
-    // so the brand fonts are NOT in the APK: the official variable TTFs
-    // (~1 MB total) are fetched ONCE from the google/fonts GitHub repo
-    // into private storage (see fetchBrandFonts, called from onCreate)
-    // and used from the next launch on. Until then — or offline — clean
-    // system fonts are used. Purely cosmetic; never throws.
-    private fun brandFont(fileName: String, fallback: Typeface): Typeface {
+    // Phase 11: the TTFs are downloaded at CI BUILD TIME by a Gradle
+    // task in app/build.gradle.kts (from the official google/fonts
+    // repo) straight into assets/fonts/ — they are INSIDE the APK,
+    // so the brand typeface applies on the very first launch, no
+    // runtime fetch, no "reopen the app to see them". (v0.3.0 fetched
+    // them at runtime and the owner never saw a change.)
+    private fun brandFont(assetPath: String, fallback: Typeface): Typeface {
         return try {
-            val f = File(File(filesDir, "fonts"), fileName)
-            if (f.exists() && f.length() > 10_000) Typeface.createFromFile(f) else fallback
+            Typeface.createFromAsset(assets, assetPath) ?: fallback
         } catch (e: Exception) { fallback }
     }
-    private val fontHead: Typeface by lazy { brandFont("space_grotesk.ttf", Typeface.DEFAULT_BOLD) }
-    private val fontHeadMed: Typeface by lazy { brandFont("space_grotesk.ttf", Typeface.DEFAULT_BOLD) }
-    private val fontBody: Typeface by lazy { brandFont("inter.ttf", Typeface.DEFAULT) }
-    private val fontBodySemi: Typeface by lazy { brandFont("inter.ttf", Typeface.DEFAULT_BOLD) }
-
-    private fun fetchBrandFonts() {
-        val urls = linkedMapOf(
-            "space_grotesk.ttf" to
-                "https://github.com/google/fonts/raw/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
-            "inter.ttf" to
-                "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
-        )
-        io.execute {
-            for ((name, url) in urls) {
-                try {
-                    val dir = File(filesDir, "fonts").apply { mkdirs() }
-                    val f = File(dir, name)
-                    if (f.exists() && f.length() > 10_000) continue
-                    val tmp = File(dir, "$name.part")
-                    URL(url).openStream().use { input ->
-                        FileOutputStream(tmp).use { out -> input.copyTo(out) }
-                    }
-                    if (tmp.length() > 10_000) tmp.renameTo(f) else tmp.delete()
-                } catch (e: Exception) {
-                    // Cosmetic only — silence is correct here.
-                }
-            }
-        }
-    }
+    private val fontHead: Typeface by lazy { brandFont("fonts/space_grotesk.ttf", Typeface.DEFAULT_BOLD) }
+    private val fontHeadMed: Typeface by lazy { brandFont("fonts/space_grotesk.ttf", Typeface.DEFAULT_BOLD) }
+    private val fontBody: Typeface by lazy { brandFont("fonts/inter.ttf", Typeface.DEFAULT) }
+    private val fontBodySemi: Typeface by lazy { brandFont("fonts/inter.ttf", Typeface.DEFAULT_BOLD) }
 
     private val io = Executors.newSingleThreadExecutor()
     private val quickIo = Executors.newSingleThreadExecutor()
@@ -248,22 +233,25 @@ class MainActivity : Activity() {
         return g
     }
 
-    /** 3D-style card: soft drop shadow layer + diagonal gradient face + hairline stroke. */
+    /** 3D-style card: soft drop shadow layer + diagonal gradient face + hairline stroke.
+     *  Phase 11: turned UP — deeper shadow offset, higher elevation,
+     *  brighter top light, thicker highlight stroke. */
     private fun card(): LinearLayout {
         val l = LinearLayout(this)
         l.orientation = LinearLayout.VERTICAL
         l.setPadding(dp(18), dp(16), dp(18), dp(16))
         val shadow = GradientDrawable()
-        shadow.setColor(T.shadow)
-        shadow.cornerRadius = dp(16).toFloat()
-        val face = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(T.surfaceTop, T.surface))
-        face.cornerRadius = dp(16).toFloat()
-        face.setStroke(dp(1), T.outline)
+        shadow.setColor(Color.parseColor("#66000000"))
+        shadow.cornerRadius = dp(18).toFloat()
+        val face = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor("#27334E"), T.surfaceTop, T.surface))
+        face.cornerRadius = dp(18).toFloat()
+        face.setStroke(dp(1), Color.parseColor("#3D4A66"))
         val layers = LayerDrawable(arrayOf(shadow, face))
-        layers.setLayerInset(0, dp(2), dp(5), dp(2), 0)
-        layers.setLayerInset(1, 0, 0, 0, dp(5))
+        layers.setLayerInset(0, dp(3), dp(8), dp(3), 0)
+        layers.setLayerInset(1, 0, 0, 0, dp(8))
         l.background = layers
-        l.elevation = dp(6).toFloat()
+        l.elevation = dp(12).toFloat()
         val lp = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, 0, 0, dp(14))
@@ -337,6 +325,29 @@ class MainActivity : Activity() {
         lp.setMargins(0, dp(12), 0, 0)
         b.layoutParams = lp
         return b
+    }
+
+    /** Phase 11: thick gradient accent strip — the colour-coding
+     *  that makes each mode card unmistakably its own (violet Forge
+     *  Link vs teal Quick Mode). */
+    private fun accentStrip(a: Int, b: Int): View {
+        val v = View(this)
+        val g = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(a, b))
+        g.cornerRadius = dp(3).toFloat()
+        v.background = g
+        v.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(5))
+        return v
+    }
+
+    /** Big Space Grotesk display line for the brand band. */
+    private fun displayText(text: String, sizeSp: Float, color: Int): TextView {
+        val t = TextView(this)
+        t.text = text
+        t.textSize = sizeSp
+        t.typeface = fontHead
+        t.letterSpacing = 0.01f
+        t.setTextColor(color)
+        return t
     }
 
     private fun secondaryButton(text: String): Button {
@@ -575,7 +586,6 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCrashRecorder()
-        fetchBrandFonts()
         window.statusBarColor = T.bgDeep
 
         val frame = FrameLayout(this)
@@ -586,38 +596,54 @@ class MainActivity : Activity() {
         val bgGrad = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(T.bg, T.bgDeep))
         root.background = bgGrad
 
-        // ---- header with the real brand logo ----
+        // ---- brand band (Phase 11: logo-forward gradient header) ----
+        val band = LinearLayout(this)
+        band.orientation = LinearLayout.VERTICAL
+        band.setPadding(dp(18), dp(18), dp(18), dp(14))
+        val bandShadow = GradientDrawable()
+        bandShadow.setColor(Color.parseColor("#66000000"))
+        bandShadow.cornerRadius = dp(20).toFloat()
+        val bandFace = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(T.primary, T.primaryDeep, Color.parseColor("#10182E")))
+        bandFace.cornerRadius = dp(20).toFloat()
+        bandFace.setStroke(dp(1), Color.parseColor("#7C9BFF"))
+        val bandLayers = LayerDrawable(arrayOf(bandShadow, bandFace))
+        bandLayers.setLayerInset(0, dp(3), dp(9), dp(3), 0)
+        bandLayers.setLayerInset(1, 0, 0, 0, dp(9))
+        band.background = bandLayers
+        band.elevation = dp(14).toFloat()
         val headRow = LinearLayout(this)
         headRow.orientation = LinearLayout.HORIZONTAL
         headRow.gravity = Gravity.CENTER_VERTICAL
         val logoBox = FrameLayout(this)
-        logoBox.background = gradientDrawable(T.primaryContainer, Color.parseColor("#10182E"), 14)
-        logoBox.elevation = dp(5).toFloat()
-        logoBox.layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
+        val logoRing = GradientDrawable()
+        logoRing.shape = GradientDrawable.OVAL
+        logoRing.setColor(Color.parseColor("#22FFFFFF"))
+        logoRing.setStroke(dp(2), Color.parseColor("#9DB8FF"))
+        logoBox.background = logoRing
+        logoBox.elevation = dp(8).toFloat()
+        logoBox.layoutParams = LinearLayout.LayoutParams(dp(72), dp(72))
         val logoImg = ImageView(this)
         logoImg.setImageResource(R.drawable.ic_logo_foreground)
         logoImg.contentDescription = "DubVault logo"
-        val ilp = FrameLayout.LayoutParams(dp(52), dp(52))
-        logoImg.layoutParams = ilp
+        logoImg.layoutParams = FrameLayout.LayoutParams(dp(72), dp(72))
         logoBox.addView(logoImg)
         headRow.addView(logoBox)
         val headTexts = LinearLayout(this)
         headTexts.orientation = LinearLayout.VERTICAL
-        headTexts.setPadding(dp(12), 0, 0, 0)
-        val appName = TextView(this)
-        appName.text = "DubVault"
-        appName.textSize = 28f
-        appName.setTextColor(T.text)
-        appName.typeface = fontHead
-        headTexts.addView(appName)
-        headTexts.addView(caption("Your video, speaking every language — fully local."))
+        headTexts.setPadding(dp(14), 0, 0, 0)
+        headTexts.addView(displayText("DubVault", 36f, Color.WHITE))
+        val tagline = body("Your video, speaking every language — fully local.", 13.5f)
+        tagline.setTextColor(Color.parseColor("#D7E2FF"))
+        headTexts.addView(tagline)
         headRow.addView(headTexts)
-        root.addView(headRow)
+        band.addView(headRow)
         val credit = caption("Designed & Developed by M Nouman")
         credit.typeface = fontBodySemi
-        credit.setTextColor(T.onPrimaryContainer)
-        credit.setPadding(dp(64), dp(2), 0, 0)
-        root.addView(credit)
+        credit.setTextColor(Color.parseColor("#B9CCFF"))
+        credit.setPadding(dp(86), dp(6), 0, 0)
+        band.addView(credit)
+        root.addView(band)
         spacer(root, 16)
 
         // ---- Card: video (shared by both modes) ----
@@ -644,8 +670,10 @@ class MainActivity : Activity() {
         // ---- About ----
         val aboutCard = card()
         sectionHeader(aboutCard, null, "About")
-        aboutCard.addView(body("DubVault v0.3.0 · No cloud, no API keys, no analytics — " +
-            "Forge Link talks only to your own PC; Quick Mode never leaves the phone.\n" +
+        aboutCard.addView(body("DubVault v0.4.0 · No cloud, no API keys, no analytics — " +
+            "Forge Link talks only to your own PC; Quick Mode never leaves the phone " +
+            "and now runs in its own protected process, so a bad file can never " +
+            "take the app down with it.\n" +
             "Designed & Developed by M Nouman"))
         root.addView(aboutCard)
 
@@ -744,6 +772,20 @@ class MainActivity : Activity() {
                 }
             }
         } catch (e: Exception) {}
+        // Phase 11: a Quick job may have finished, failed, or lost
+        // its :dub process while the app was closed — the DubState
+        // file knows. Reattach the poller and let it present the
+        // outcome (including "died at stage X" + Resume).
+        try {
+            val st = DubState.read(this)
+            if (st != null) {
+                val status = st.optString("status")
+                if (status == "running" || status == "done" || status == "failed") {
+                    quickBar.visibility = View.VISIBLE
+                    startQuickPolling()
+                }
+            }
+        } catch (e: Exception) {}
         // Forge Link job still running on the PC?
         try {
             val f = prefs().getString("forge_job", null)
@@ -767,6 +809,8 @@ class MainActivity : Activity() {
 
     private fun buildForgeCard(root: LinearLayout) {
         val c = card()
+        c.addView(accentStrip(T.forgeA, T.forgeB))
+        spacer(c, 10)
         sectionHeader(c, "2", "Same-Voice — Forge Link (PC)",
             "Your real voice, cloned on your PC. Best quality, music & effects preserved.")
 
@@ -907,6 +951,8 @@ class MainActivity : Activity() {
 
     private fun buildQuickCard(root: LinearLayout) {
         val c = card()
+        c.addView(accentStrip(T.quickA, T.quickB))
+        spacer(c, 10)
         sectionHeader(c, "3", "Quick Mode — dub on this phone",
             "No PC needed. The phone transcribes, translates and speaks the dub itself, " +
             "in the target language's own phone voice — not the speaker's voice. For the " +
@@ -970,8 +1016,15 @@ class MainActivity : Activity() {
         quickBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         quickBar.max = 100
         quickBar.visibility = View.GONE
+        quickBar.progressTintList = ColorStateList.valueOf(T.quickA)
+        quickBar.progressBackgroundTintList = ColorStateList.valueOf(T.surfaceHi)
+        val qblp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(10))
+        qblp.setMargins(0, dp(10), 0, 0)
+        quickBar.layoutParams = qblp
         c.addView(quickBar)
         quickStage = body("")
+        quickStage.typeface = fontBodySemi
+        quickStage.setTextColor(T.text)
         c.addView(quickStage)
         quickResultList = LinearLayout(this)
         quickResultList.orientation = LinearLayout.VERTICAL
@@ -981,7 +1034,7 @@ class MainActivity : Activity() {
         c.addView(quickError)
         spacer(c, 6)
         c.addView(caption("Urdu → English is not in Quick Mode: no proven offline Urdu→English " +
-            "translation model exists to ship honestly (checked again for v0.3.0). " +
+            "translation model exists to ship honestly (checked again for v0.4.0). " +
             "Forge Link dubs Urdu → English on the PC."))
         root.addView(c)
     }
@@ -1093,12 +1146,11 @@ class MainActivity : Activity() {
         if (uri == null) { toast("Pick a video first (card 1)."); return }
         val pair = quickPair()
         val nameSnapshot = videoDisplayName
-        quickRunning = true
         quickError.text = ""
         quickResultList.removeAllViews()
         quickBar.visibility = View.VISIBLE
         quickBar.progress = 0
-        quickStage.text = "Starting…"
+        quickStage.text = "▶ Starting…"
         quickResumeBox.visibility = View.GONE
         // Close-proof: persist the job BEFORE starting, so a closed app
         // can offer Resume on the next launch.
@@ -1110,57 +1162,159 @@ class MainActivity : Activity() {
         } catch (e: Exception) {}
         writeCrumb("quick", "Starting", false, "${pair.label} · $nameSnapshot")
         maybeRequestNotificationPermission()
-        refreshQuickState()
-        quickIo.execute {
-            val workDir = File(cacheDir, "quickwork")
-            try {
-                val out = QuickDub(this).run(uri, pair,
-                    workDir = workDir,
-                    onStage = { s -> runOnUiThread { quickStage.text = s } },
-                    onProgress = { p -> runOnUiThread { quickBar.progress = p } },
-                    crumb = { st -> writeCrumb("quick", st, false, "${pair.label} · $nameSnapshot") })
-                val name = "DubVault_${pair.tgt.uppercase()}_quick_" +
-                    nameSnapshot.substringBeforeLast('.') + ".mp4"
-                val savedUri = out.inputStream().use { saveStreamToDownloads(name, it) }
-                out.delete()
-                try { workDir.deleteRecursively() } catch (e: Exception) {}
-                writeCrumb("quick", "Done", true, "${pair.label} · $nameSnapshot")
-                prefs().edit().remove("quick_job").apply()
-                addHistory("Quick Mode", pair.label, nameSnapshot, "done", savedUri.toString(), name)
-                notifyResult("$nameSnapshot → ${QuickModels.langName(pair.tgt)} (Quick Mode)", savedUri)
-                runOnUiThread {
-                    quickRunning = false
-                    quickBar.visibility = View.GONE
-                    quickStage.text = "✅ Done — saved to Downloads/DubVault"
-                    val open = secondaryButton("▶️ Open $name")
-                    open.setOnClickListener { openVideo(savedUri) }
-                    quickResultList.addView(open)
-                    refreshQuickState()
-                }
-            } catch (e: Exception) {
-                try { workDir.deleteRecursively() } catch (ignored: Exception) {}
-                val stage: String
-                val detail: String
-                if (e is QuickDub.QuickException) {
-                    stage = e.stage
-                    detail = (e.message ?: "failed") +
-                        (e.cause?.let { "\n\nUnderlying error: ${it.javaClass.simpleName}: ${it.message}" } ?: "")
-                } else {
-                    stage = "Quick Mode"
-                    detail = "${e.javaClass.simpleName}: ${e.message}"
-                }
-                writeCrumb("quick", stage, false, detail)
-                addHistory("Quick Mode", pair.label, nameSnapshot, "failed", null, null)
-                runOnUiThread {
-                    quickRunning = false
-                    quickBar.visibility = View.GONE
-                    quickStage.text = ""
-                    quickError.text = "Quick Mode stopped at $stage — full details shown above; the dub can be resumed."
-                    refreshQuickState()
-                }
-                showError(stage, detail + "\n\nTip: the interrupted dub is saved — reopen the app any time and tap Resume.")
-            }
+        // Phase 11: the pipeline runs in the :dub foreground service
+        // (its own process). The UI just starts it and polls the
+        // DubState file — a native death in the pipeline can no
+        // longer take this UI down; a stale heartbeat is detected
+        // and reported with the stage it died at.
+        try {
+            DubState.write(this, "running", "Starting", 0, pair.code, nameSnapshot)
+            QuickDubService.start(this, uri, pair.code, nameSnapshot)
+        } catch (e: Exception) {
+            quickBar.visibility = View.GONE
+            quickStage.text = ""
+            showError("Quick Mode", "Could not start the dub service: ${e.message}")
+            return
         }
+        refreshQuickState()
+        startQuickPolling()
+    }
+
+    // ---------------- :dub state polling (Phase 11) ----------------
+
+    private val quickHandler = Handler(Looper.getMainLooper())
+    private var quickPolling = false
+    private var quickConsumed = false
+
+    private fun startQuickPolling() {
+        quickConsumed = false
+        if (quickPolling) return
+        quickPolling = true
+        quickHandler.post(quickPollRunnable)
+    }
+
+    private val quickPollRunnable = object : Runnable {
+        override fun run() {
+            pollQuickState()
+            if (quickPolling) quickHandler.postDelayed(this, 1000)
+        }
+    }
+
+    private fun stopQuickPolling() {
+        quickPolling = false
+        quickHandler.removeCallbacks(quickPollRunnable)
+    }
+
+    private fun stageIcon(stage: String): String = when {
+        stage.contains("Reading") -> "🔍"
+        stage.contains("Extracting") -> "🎧"
+        stage.contains("Listening") -> "👂"
+        stage.contains("Translating") -> "🌐"
+        stage.contains("Voicing") -> "🗣️"
+        stage.contains("Fitting") -> "🎚️"
+        stage.contains("Mixing") -> "🎛️"
+        stage.contains("Building") -> "🎬"
+        stage.contains("Done") -> "✅"
+        else -> "⚙️"
+    }
+
+    /** Read the DubState file once and reflect it in the UI. Handles
+     *  all four outcomes: running (live progress), done (consume into
+     *  History + result button, exactly once), failed (error card +
+     *  Resume offer), and pipeline-dead (stale heartbeat). */
+    private fun pollQuickState() {
+        val st = DubState.read(this) ?: run { stopQuickPolling(); return }
+        val status = st.optString("status")
+        val stage = st.optString("stage")
+        val progress = st.optInt("progress", 0)
+        if (status == "running") {
+            val hb = st.optLong("heartbeat", 0)
+            if (StageHeartbeat.isDead(status, hb, System.currentTimeMillis())) {
+                stopQuickPolling()
+                val pairLabel = try { QuickModels.pair(st.optString("pair", "en-es")).label }
+                    catch (e: Exception) { st.optString("pair") }
+                val detail = "The dub engine process stopped unexpectedly at \"$stage\" " +
+                    "(stage $progress% complete).\n\nThis is exactly the failure v0.4.0 is built " +
+                    "to survive: the app itself is fine, nothing else was lost, and the job is " +
+                    "saved below — tap Resume to run it again.\n\nIf it stops at the same stage " +
+                    "again, note the stage name — it tells us precisely which part to fix next."
+                writeCrumb("quick", stage, false, "pipeline process died (heartbeat stale) · $pairLabel")
+                quickBar.visibility = View.GONE
+                quickStage.text = ""
+                quickError.text = "Quick Mode stopped at $stage — the engine process died, " +
+                    "but the app survived. Full details above; tap Resume to retry."
+                quickResumeBox.visibility = View.VISIBLE
+                refreshQuickState()
+                showError("Quick Mode — engine stopped at $stage", detail)
+                return
+            }
+            quickRunning = true
+            quickBar.visibility = View.VISIBLE
+            quickBar.progress = progress
+            quickStage.text = "${stageIcon(stage)} $stage…"
+            refreshQuickState()
+            return
+        }
+        quickRunning = false
+        stopQuickPolling()
+        if (quickConsumed) return
+        if (status == "done") {
+            quickConsumed = true
+            val resultUriStr = st.optString("resultUri")
+            val resultName = st.optString("resultName")
+            val pairLabel = try { QuickModels.pair(st.optString("pair", "en-es")).label }
+                catch (e: Exception) { st.optString("pair") }
+            val srcName = st.optString("source")
+            writeCrumb("quick", "Done", true, "$pairLabel · $srcName")
+            prefs().edit().remove("quick_job").apply()
+            addHistory("Quick Mode", pairLabel, srcName, "done",
+                if (resultUriStr.isNotEmpty()) resultUriStr else null, resultName)
+            DubState.clear(this)
+            quickBar.visibility = View.GONE
+            quickStage.text = "✅ Done — saved to Downloads/DubVault"
+            if (resultUriStr.isNotEmpty()) {
+                val savedUri = Uri.parse(resultUriStr)
+                val open = secondaryButton("▶️ Open $resultName")
+                open.setOnClickListener { openVideo(savedUri) }
+                quickResultList.addView(open)
+            }
+            refreshQuickState()
+        } else if (status == "failed") {
+            quickConsumed = true
+            val failedStage = st.optString("error").ifEmpty { stage }
+            val detail = st.optString("detail")
+            val pairLabel = try { QuickModels.pair(st.optString("pair", "en-es")).label }
+                catch (e: Exception) { st.optString("pair") }
+            val srcName = st.optString("source")
+            writeCrumb("quick", failedStage, false, detail)
+            addHistory("Quick Mode", pairLabel, srcName, "failed", null, null)
+            DubState.clear(this)
+            quickBar.visibility = View.GONE
+            quickStage.text = ""
+            quickError.text = "Quick Mode stopped at $failedStage — full details shown above; the dub can be resumed."
+            quickResumeBox.visibility = View.VISIBLE
+            refreshQuickState()
+            showError(failedStage, detail +
+                "\n\nTip: the interrupted dub is saved — reopen the app any time and tap Resume.")
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Came back to the app while a dub runs (or finished) in the
+        // :dub process — reattach the live progress view.
+        try {
+            val st = DubState.read(this)
+            if (st != null && st.optString("status") == "running" && !quickPolling) {
+                quickBar.visibility = View.VISIBLE
+                startQuickPolling()
+            }
+        } catch (e: Exception) {}
+    }
+
+    override fun onDestroy() {
+        stopQuickPolling()
+        super.onDestroy()
     }
 
     // ---------------- video picking ----------------
