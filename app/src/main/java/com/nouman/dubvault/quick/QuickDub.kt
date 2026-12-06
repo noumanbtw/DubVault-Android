@@ -51,7 +51,8 @@ class QuickDub(private val context: Context) {
         workDir: File,
         onStage: (String) -> Unit,
         onProgress: (Int) -> Unit,
-        crumb: (String) -> Unit = {}
+        crumb: (String) -> Unit = {},
+        localFile: File? = null
     ): File {
         val root = QuickModels.root(context)
         if (!QuickModels.ready(context, pair)) {
@@ -59,23 +60,74 @@ class QuickDub(private val context: Context) {
         }
         workDir.mkdirs()
 
+        // Phase 11: when the caller staged a local file copy (the
+        // :dub service always does), extraction + muxing run through
+        // FFmpeg — software decoders, no device codec stack. The
+        // legacy MediaCodec path remains only as a fallback for
+        // devices FFmpeg's binaries do not cover (non-arm64/x86_64).
+        val useFfmpeg = localFile != null && FfmpegMedia.available()
+        var ffProbe: ExtractLogic.Probe? = null
+
         // ---- Stage: probe (duration BEFORE any decoding) ----
         stage("Reading the video", onStage, crumb)
-        val info = try {
-            MediaTools.probe(context, videoUri)
-        } catch (e: Throwable) {
-            throw QuickException("Reading the video", "Could not read that file: ${e.message}", e)
+        val info: MediaTools.VideoInfo
+        if (useFfmpeg && localFile != null) {
+            val p = try {
+                FfmpegMedia.probe(localFile)
+            } catch (e: FfmpegMedia.FfmpegException) {
+                throw QuickException("Reading the video",
+                    e.message + if (e.logTail.isNotEmpty()) "\n\n${e.logTail}" else "", e)
+            } catch (e: Throwable) {
+                throw QuickException("Reading the video", "Could not read that file: ${e.message}", e)
+            }
+            ffProbe = p
+            when (ExtractLogic.classify(p, MAX_SECONDS)) {
+                ExtractLogic.Verdict.NO_VIDEO ->
+                    throw QuickException("Reading the video", "That file has no video track.")
+                ExtractLogic.Verdict.NO_AUDIO ->
+                    throw QuickException("Reading the video", "That video has no audio track to dub.")
+                ExtractLogic.Verdict.TOO_LONG ->
+                    throw QuickException("Reading the video",
+                        "Quick Mode dubs clips up to ${MAX_SECONDS.toInt()} seconds on the phone — " +
+                            "this one is ${p.durationSec.toInt()}s. Longer videos belong to Forge Link (PC).")
+                else -> { /* PROCEED / PROCEED_CAPPED (cap enforced in extraction) */ }
+            }
+            info = MediaTools.VideoInfo(p.durationSec, p.hasAudio, p.hasVideo, p.audioCodec, p.sampleRate, p.channels)
+        } else {
+            info = try {
+                MediaTools.probe(context, videoUri)
+            } catch (e: Throwable) {
+                throw QuickException("Reading the video", "Could not read that file: ${e.message}", e)
+            }
+            if (!info.hasVideo) throw QuickException("Reading the video", "That file has no video track.")
+            if (!info.hasAudio) throw QuickException("Reading the video", "That video has no audio track to dub.")
+            if (info.durationSec > MAX_SECONDS) throw QuickException(
+                "Reading the video",
+                "Quick Mode dubs clips up to ${MAX_SECONDS.toInt()} seconds on the phone — " +
+                    "this one is ${info.durationSec.toInt()}s. Longer videos belong to Forge Link (PC).")
         }
-        if (!info.hasVideo) throw QuickException("Reading the video", "That file has no video track.")
-        if (!info.hasAudio) throw QuickException("Reading the video", "That video has no audio track to dub.")
-        if (info.durationSec > MAX_SECONDS) throw QuickException(
-            "Reading the video",
-            "Quick Mode dubs clips up to ${MAX_SECONDS.toInt()} seconds on the phone — " +
-                "this one is ${info.durationSec.toInt()}s. Longer videos belong to Forge Link (PC).")
 
-        // ---- Stage: decode (streaming, capped, disk-backed) ----
+        // ---- Stage: decode (FFmpeg software decode, or the legacy
+        // streaming MediaCodec fallback; both capped + disk-backed) ----
         stage("Extracting the audio", onStage, crumb)
-        val pcm = try {
+        val pcm = if (useFfmpeg && localFile != null && ffProbe != null) {
+            val got = try {
+                FfmpegMedia.extract(localFile, workDir, ffProbe, MAX_SECONDS)
+            } catch (e: FfmpegMedia.FfmpegException) {
+                throw QuickException("Extracting the audio",
+                    e.message + if (e.logTail.isNotEmpty()) "\n\n${e.logTail}" else "", e)
+            } catch (e: Throwable) {
+                throw QuickException("Extracting the audio", "Extractor failed: ${e.message}", e)
+            }
+            // PROCEED_CAPPED case: the duration was hidden, extraction
+            // was capped — if the decoded length still ran past the
+            // limit, this clip is simply too long for Quick Mode.
+            if (got.durationSec > MAX_SECONDS + 1.0) throw QuickException(
+                "Extracting the audio",
+                "This clip is longer than the Quick Mode limit (${MAX_SECONDS.toInt()}s) — " +
+                    "the phone stopped instead of running out of memory. Longer videos belong to Forge Link (PC).")
+            got
+        } else try {
             MediaTools.decodeToFiles(context, videoUri, workDir, MAX_SECONDS) { sec ->
                 onProgress((sec / MAX_SECONDS * 8).toInt().coerceIn(0, 8))
             }
@@ -163,11 +215,19 @@ class QuickDub(private val context: Context) {
             try { tts.release() } catch (e: Exception) {}
         }
 
-        // ---- Stage: mux ----
+        // ---- Stage: mux (FFmpeg stream-copy + AAC when available,
+        // legacy MediaMuxer path only as the non-FFmpeg fallback) ----
         stage("Building the finished video", onStage, crumb)
         val outFile = File(context.cacheDir, "quickdub_${pair.code}_${System.currentTimeMillis()}.mp4")
         try {
-            MediaTools.muxFromFile(context, videoUri, mixedFile, pcm.sampleRate, pcm.channels, pcm.frames, outFile)
+            if (useFfmpeg && localFile != null) {
+                FfmpegMedia.mux(localFile, mixedFile, pcm.sampleRate, pcm.channels, outFile)
+            } else {
+                MediaTools.muxFromFile(context, videoUri, mixedFile, pcm.sampleRate, pcm.channels, pcm.frames, outFile)
+            }
+        } catch (e: FfmpegMedia.FfmpegException) {
+            throw QuickException("Building the finished video",
+                e.message + if (e.logTail.isNotEmpty()) "\n\n${e.logTail}" else "", e)
         } catch (e: Throwable) {
             throw QuickException("Building the finished video", "Muxing failed: ${e.message}", e)
         }
