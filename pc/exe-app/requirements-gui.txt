@@ -1,0 +1,7 @@
+# DubVault desktop app build requirements (CI only - the owner's PC
+# does NOT need these; the built exe is self-contained).
+# customtkinter 5.2.2: latest stable, pure Python over tkinter,
+# PyInstaller-proven, ships the dark theme the DubVault palette needs.
+# PyInstaller 6.11.1: stable onedir/windowed builds on windows-latest.
+customtkinter==5.2.2
+pyinstaller==6.11.1
