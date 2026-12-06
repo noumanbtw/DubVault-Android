@@ -1,1 +1,213 @@
-cGFja2FnZSBjb20ubm91bWFuLmR1YnZhdWx0LnF1aWNrCgppbXBvcnQgYW5kcm9pZC5jb250ZW50LkNvbnRleHQKaW1wb3J0IG9yZy5hcGFjaGUuY29tbW9ucy5jb21wcmVzcy5hcmNoaXZlcnMudGFyLlRhckFyY2hpdmVJbnB1dFN0cmVhbQppbXBvcnQgb3JnLmFwYWNoZS5jb21tb25zLmNvbXByZXNzLmNvbXByZXNzb3JzLmJ6aXAyLkJaaXAyQ29tcHJlc3NvcklucHV0U3RyZWFtCmltcG9ydCBqYXZhLmlvLkJ1ZmZlcmVkSW5wdXRTdHJlYW0KaW1wb3J0IGphdmEuaW8uRmlsZQppbXBvcnQgamF2YS5pby5GaWxlT3V0cHV0U3RyZWFtCmltcG9ydCBqYXZhLm5ldC5IdHRwVVJMQ29ubmVjdGlvbgppbXBvcnQgamF2YS5uZXQuVVJMCgovKioKICogUXVpY2sgTW9kZSBtb2RlbCBwYWNrczogd2hhdCB0byBkb3dubG9hZCwgZnJvbSB3aGVyZSwgYW5kIGhvdyBiaWcg4oCUCiAqIGV2ZXJ5IHNpemUgYmVsb3cgd2FzIG1lYXN1cmVkIG9uIHRoZSBhY3R1YWwgZmlsZXMgZHVyaW5nIHRoZSBidWlsZAogKiAoVEVTVC1SRVBPUlQubWQgUGhhc2VzIDhCICsgMTApLCBhbmQgdGhlIGRvd25sb2FkZXIgdmVyaWZpZXMgdGhlIGJ5dGUKICogY291bnQgb2YgZXZlcnkgZmlsZSBiZWZvcmUgY2FsbGluZyBpdCBkb25lLgogKgogKiBQaGFzZSAxMDogUXVpY2sgTW9kZSBpcyBvcmdhbmlzZWQgYXMgc291cmNl4oaSdGFyZ2V0IFBBSVJTLCBiZWNhdXNlCiAqIEVuZ2xpc2ggYXJyaXZlZCBhcyBhIHRhcmdldC4gUHJvdmVuIHBhaXJzIChmdWxsIGNoYWluIHZhbGlkYXRlZCBhdAogKiBtb2RlbCBsZXZlbCBvbiB0aGUgYnVpbGQgbWFjaGluZSk6CiAqICAgZW7ihpJlcywgZW7ihpJoaSAoUGhhc2UgOEIpLCBoaeKGkmVuLCBlc+KGkmVuIChQaGFzZSAxMCkuCiAqIFVyZHXihpJFbmdsaXNoIGlzIE5PVCBvZmZlcmVkOiB0aGUgbWFpbnRhaW5lZCBYZW5vdmEgT3B1cy1NVCBleHBvcnQKICogZm9yIG9wdXMtbXQtdXItZW4gcmV0dXJucyBIVFRQIDQwMSAobm8gc3VjaCBleHBvcnQpOyB0aGUgb25seQogKiBhbHRlcm5hdGl2ZXMgYXJlIHVudmFsaWRhdGVkIHRoaXJkLXBhcnR5IHVwbG9hZHMsIHdoaWNoIHdlIGRvIG5vdAogKiBzaGlwLiBVcmR14oaSRW5nbGlzaCB3b3JrcyB2aWEgRm9yZ2UgTGluayAoUEMsIEFyZ29zIHVy4oaSZW4pLgogKgogKiBTb3VyY2VzIGFyZSB0aGUgcHJvamVjdHMnIG93biBvZmZpY2lhbCByZWxlYXNlcyBvbmx5OgogKiAgLSBzaGVycGEtb25ueCBHaXRIdWIgcmVsZWFzZXMgKEFTUi9WQUQvVFRTIHBhY2tzKQogKiAgLSBjc3VrdWFuZ2ZqJ3Mgc2hlcnBhLW9ubnggbW9kZWwgcmVwb3Mgb24gSHVnZ2luZ0ZhY2UgKFdoaXNwZXIgZmlsZXMpCiAqICAtIFhlbm92YSdzIE9wdXMtTVQgT05OWCBleHBvcnRzIG9uIEh1Z2dpbmdGYWNlICh0cmFuc2xhdGlvbikKICogTW9kZWxzIGxhbmQgaW4gdGhlIGFwcCdzIHByaXZhdGUgc3RvcmFnZTsgbm90aGluZyBpcyBidW5kbGVkIGluIHRoZSBBUEsuCiAqLwpvYmplY3QgUXVpY2tNb2RlbHMgewoKICAgIGRhdGEgY2xhc3MgUGFja0ZpbGUodmFsIHVybDogU3RyaW5nLCB2YWwgcmVsUGF0aDogU3RyaW5nLCB2YWwgYnl0ZXM6IExvbmcsIHZhbCBleHRyYWN0VGFyQnoyOiBCb29sZWFuID0gZmFsc2UpCgogICAgZGF0YSBjbGFzcyBWb2ljZVBhY2soCiAgICAgICAgdmFsIGNvZGU6IFN0cmluZywKICAgICAgICB2YWwgZGlzcGxheU5hbWU6IFN0cmluZywKICAgICAgICB2YWwgdm9pY2VEaXI6IFN0cmluZywKICAgICAgICB2YWwgdm9pY2VNb2RlbDogU3RyaW5nLAogICAgICAgIHZhbCB0YXJiYWxsOiBQYWNrRmlsZQogICAgKQoKICAgIGRhdGEgY2xhc3MgUGFpclBhY2soCiAgICAgICAgdmFsIHNyYzogU3RyaW5nLAogICAgICAgIHZhbCB0Z3Q6IFN0cmluZywKICAgICAgICB2YWwgbXREaXI6IFN0cmluZywKICAgICAgICB2YWwgbXRGaWxlczogTGlzdDxQYWNrRmlsZT4sCiAgICAgICAgdmFsIHZvaWNlOiBWb2ljZVBhY2sKICAgICkgewogICAgICAgIHZhbCBjb2RlOiBTdHJpbmcgZ2V0KCkgPSAiJHNyYy0kdGd0IgogICAgICAgIHZhbCBsYWJlbDogU3RyaW5nIGdldCgpID0gIiR7bGFuZ05hbWUoc3JjKX0g4oaSICR7bGFuZ05hbWUodGd0KX0iCiAgICAgICAgdmFsIG10Qnl0ZXM6IExvbmcgZ2V0KCkgPSBtdEZpbGVzLnN1bU9mIHsgaXQuYnl0ZXMgfQogICAgICAgIHZhbCB0b3RhbEJ5dGVzOiBMb25nIGdldCgpID0gbXRCeXRlcyArIHZvaWNlLnRhcmJhbGwuYnl0ZXMKICAgIH0KCiAgICBmdW4gbGFuZ05hbWUoY29kZTogU3RyaW5nKTogU3RyaW5nID0gd2hlbiAoY29kZSkgewogICAgICAgICJlbiIgLT4gIkVuZ2xpc2giOyAiZXMiIC0+ICJTcGFuaXNoIjsgImhpIiAtPiAiSGluZGkiOyAidXIiIC0+ICJVcmR1IgogICAgICAgIGVsc2UgLT4gY29kZQogICAgfQoKICAgIHByaXZhdGUgY29uc3QgdmFsIEdIID0gImh0dHBzOi8vZ2l0aHViLmNvbS9rMi1mc2Evc2hlcnBhLW9ubngvcmVsZWFzZXMvZG93bmxvYWQiCiAgICBwcml2YXRlIGNvbnN0IHZhbCBIRl9XSElTUEVSID0gImh0dHBzOi8vaHVnZ2luZ2ZhY2UuY28vY3N1a3Vhbmdmai9zaGVycGEtb25ueC13aGlzcGVyLXRpbnkvcmVzb2x2ZS9tYWluIgogICAgcHJpdmF0ZSBjb25zdCB2YWwgSEZfTVQgPSAiaHR0cHM6Ly9odWdnaW5nZmFjZS5jby9YZW5vdmEiCgogICAgLyoqIFNoYXJlZCBieSBldmVyeSBwYWlyOiBWQUQgKyBXaGlzcGVyLXRpbnkgKG11bHRpbGluZ3VhbCBBU1IpLiAqLwogICAgdmFsIHNoYXJlZEZpbGVzOiBMaXN0PFBhY2tGaWxlPiA9IGxpc3RPZigKICAgICAgICBQYWNrRmlsZSgiJEdIL2Fzci1tb2RlbHMvc2lsZXJvX3ZhZF92NS5vbm54IiwgInNoYXJlZC9zaWxlcm9fdmFkX3Y1Lm9ubngiLCAyXzMxM18xMDEpLAogICAgICAgIFBhY2tGaWxlKCIkSEZfV0hJU1BFUi90aW55LWVuY29kZXIuaW50OC5vbm54IiwgInNoYXJlZC90aW55LWVuY29kZXIuaW50OC5vbm54IiwgMTJfOTM3Xzc3MiksCiAgICAgICAgUGFja0ZpbGUoIiRIRl9XSElTUEVSL3RpbnktZGVjb2Rlci5pbnQ4Lm9ubngiLCAic2hhcmVkL3RpbnktZGVjb2Rlci5pbnQ4Lm9ubngiLCA4OV84NTVfNDAxKSwKICAgICAgICBQYWNrRmlsZSgiJEhGX1dISVNQRVIvdGlueS10b2tlbnMudHh0IiwgInNoYXJlZC90aW55LXRva2Vucy50eHQiLCA4MTZfNzMwKSwKICAgICkKICAgIHZhbCBzaGFyZWRCeXRlczogTG9uZyBnZXQoKSA9IHNoYXJlZEZpbGVzLnN1bU9mIHsgaXQuYnl0ZXMgfQoKICAgIHByaXZhdGUgZnVuIG10RmlsZXMocmVwbzogU3RyaW5nLCBkaXI6IFN0cmluZywgZW5jOiBMb25nLCBkZWM6IExvbmcsIGRlY1Bhc3Q6IExvbmcsIHRvazogTG9uZyk6IExpc3Q8UGFja0ZpbGU+ID0gbGlzdE9mKAogICAgICAgIFBhY2tGaWxlKCIkSEZfTVQvJHJlcG8vcmVzb2x2ZS9tYWluL29ubngvZW5jb2Rlcl9tb2RlbF9pbnQ4Lm9ubngiLCAiJGRpci9lbmNvZGVyX21vZGVsX2ludDgub25ueCIsIGVuYyksCiAgICAgICAgUGFja0ZpbGUoIiRIRl9NVC8kcmVwby9yZXNvbHZlL21haW4vb25ueC9kZWNvZGVyX21vZGVsX3F1YW50aXplZC5vbm54IiwgIiRkaXIvZGVjb2Rlcl9tb2RlbF9xdWFudGl6ZWQub25ueCIsIGRlYyksCiAgICAgICAgUGFja0ZpbGUoIiRIRl9NVC8kcmVwby9yZXNvbHZlL21haW4vb25ueC9kZWNvZGVyX3dpdGhfcGFzdF9tb2RlbF9xdWFudGl6ZWQub25ueCIsICIkZGlyL2RlY29kZXJfd2l0aF9wYXN0X21vZGVsX3F1YW50aXplZC5vbm54IiwgZGVjUGFzdCksCiAgICAgICAgUGFja0ZpbGUoIiRIRl9NVC8kcmVwby9yZXNvbHZlL21haW4vdG9rZW5pemVyLmpzb24iLCAiJGRpci90b2tlbml6ZXIuanNvbiIsIHRvayksCiAgICApCgogICAgdmFsIHZvaWNlRXMgPSBWb2ljZVBhY2soImVzIiwgIlNwYW5pc2giLCAidm9pY2UtZXMiLCAiZXNfRVMtZGF2ZWZ4LW1lZGl1bS5vbm54IiwKICAgICAgICBQYWNrRmlsZSgiJEdIL3R0cy1tb2RlbHMvdml0cy1waXBlci1lc19FUy1kYXZlZngtbWVkaXVtLnRhci5iejIiLCAidm9pY2UtZXMudGFyLmJ6MiIsIDY3XzE4NF85NTIsIGV4dHJhY3RUYXJCejIgPSB0cnVlKSkKICAgIHZhbCB2b2ljZUhpID0gVm9pY2VQYWNrKCJoaSIsICJIaW5kaSIsICJ2b2ljZS1oaSIsICJoaV9JTi1wcmF0aGFtLW1lZGl1bS5vbm54IiwKICAgICAgICBQYWNrRmlsZSgiJEdIL3R0cy1tb2RlbHMvdml0cy1waXBlci1oaV9JTi1wcmF0aGFtLW1lZGl1bS50YXIuYnoyIiwgInZvaWNlLWhpLnRhci5iejIiLCA2N18yMzhfNDM4LCBleHRyYWN0VGFyQnoyID0gdHJ1ZSkpCiAgICB2YWwgdm9pY2VFbiA9IFZvaWNlUGFjaygiZW4iLCAiRW5nbGlzaCIsICJ2b2ljZS1lbiIsICJlbl9VUy1sZXNzYWMtbWVkaXVtLm9ubngiLAogICAgICAgIFBhY2tGaWxlKCIkR0gvdHRzLW1vZGVscy92aXRzLXBpcGVyLWVuX1VTLWxlc3NhYy1tZWRpdW0udGFyLmJ6MiIsICJ2b2ljZS1lbi50YXIuYnoyIiwgNjdfMjMwXzY1MywgZXh0cmFjdFRhckJ6MiA9IHRydWUpKQoKICAgIHZhbCBwYWlyczogTGlzdDxQYWlyUGFjaz4gPSBsaXN0T2YoCiAgICAgICAgUGFpclBhY2soImVuIiwgImVzIiwgIm10LWVzIiwKICAgICAgICAgICAgbXRGaWxlcygib3B1cy1tdC1lbi1lcyIsICJtdC1lcyIsIDUyXzcyNl81NTMsIDU5Xzg0Ml8xMDIsIDU2XzU3MF82MzgsIDZfMjYyXzY4MiksIHZvaWNlRXMpLAogICAgICAgIFBhaXJQYWNrKCJlbiIsICJoaSIsICJtdC1oaSIsCiAgICAgICAgICAgIG10RmlsZXMoIm9wdXMtbXQtZW4taGkiLCAibXQtaGkiLCA1MV8xNjRfNDQxLCA1OF8yNjdfNzg2LCA1NF85OTZfMzIyLCA2XzY3OV81NjApLCB2b2ljZUhpKSwKICAgICAgICBQYWlyUGFjaygiaGkiLCAiZW4iLCAibXQtaGllbiIsCiAgICAgICAgICAgIG10RmlsZXMoIm9wdXMtbXQtaGktZW4iLCAibXQtaGllbiIsIDUwXzc0M18wNjUsIDU3Xzg0M18xMTgsIDU0XzU3MV82NTQsIDZfNTc4XzE1MyksIHZvaWNlRW4pLAogICAgICAgIFBhaXJQYWNrKCJlcyIsICJlbiIsICJtdC1lc2VuIiwKICAgICAgICAgICAgbXRGaWxlcygib3B1cy1tdC1lcy1lbiIsICJtdC1lc2VuIiwgNTJfNzI2XzU1MiwgNTlfODQyXzEwMiwgNTZfNTcwXzYzOCwgNl8yNjJfNjgyKSwgdm9pY2VFbiksCiAgICApCgogICAgZnVuIHBhaXIoY29kZTogU3RyaW5nKTogUGFpclBhY2sgPSBwYWlycy5maXJzdCB7IGl0LmNvZGUgPT0gY29kZSB9CiAgICBmdW4gcGFpcihzcmM6IFN0cmluZywgdGd0OiBTdHJpbmcpOiBQYWlyUGFjaz8gPSBwYWlycy5maXJzdE9yTnVsbCB7IGl0LnNyYyA9PSBzcmMgJiYgaXQudGd0ID09IHRndCB9CiAgICBmdW4gdGFyZ2V0c0ZvcihzcmM6IFN0cmluZyk6IExpc3Q8UGFpclBhY2s+ID0gcGFpcnMuZmlsdGVyIHsgaXQuc3JjID09IHNyYyB9CiAgICB2YWwgc291cmNlczogTGlzdDxTdHJpbmc+IGdldCgpID0gcGFpcnMubWFwIHsgaXQuc3JjIH0uZGlzdGluY3QoKQoKICAgIGZ1biByb290KGNvbnRleHQ6IENvbnRleHQpOiBGaWxlIHsKICAgICAgICB2YWwgYmFzZSA9IGNvbnRleHQuZ2V0RXh0ZXJuYWxGaWxlc0RpcigicXVpY2ttb2RlbHMiKSA/OiBGaWxlKGNvbnRleHQuZmlsZXNEaXIsICJxdWlja21vZGVscyIpCiAgICAgICAgaWYgKCFiYXNlLmV4aXN0cygpKSBiYXNlLm1rZGlycygpCiAgICAgICAgcmV0dXJuIGJhc2UKICAgIH0KCiAgICBmdW4gc2hhcmVkUmVhZHkoY29udGV4dDogQ29udGV4dCk6IEJvb2xlYW4gPQogICAgICAgIHNoYXJlZEZpbGVzLmFsbCB7IGYgLT4gRmlsZShyb290KGNvbnRleHQpLCBmLnJlbFBhdGgpLmxldCB7IGl0LmV4aXN0cygpICYmIGl0Lmxlbmd0aCgpID09IGYuYnl0ZXMgfSB9CgogICAgZnVuIHZvaWNlUmVhZHkoY29udGV4dDogQ29udGV4dCwgdm9pY2U6IFZvaWNlUGFjayk6IEJvb2xlYW4gewogICAgICAgIHZhbCByID0gcm9vdChjb250ZXh0KQogICAgICAgIHJldHVybiBGaWxlKHIsICIke3ZvaWNlLnZvaWNlRGlyfS8ke3ZvaWNlLnZvaWNlTW9kZWx9IikuZXhpc3RzKCkgJiYKICAgICAgICAgICAgRmlsZShyLCAiJHt2b2ljZS52b2ljZURpcn0vdG9rZW5zLnR4dCIpLmV4aXN0cygpICYmCiAgICAgICAgICAgIEZpbGUociwgIiR7dm9pY2Uudm9pY2VEaXJ9L2VzcGVhay1uZy1kYXRhIikuaXNEaXJlY3RvcnkKICAgIH0KCiAgICBmdW4gbXRSZWFkeShjb250ZXh0OiBDb250ZXh0LCBwYWlyOiBQYWlyUGFjayk6IEJvb2xlYW4gewogICAgICAgIHZhbCByID0gcm9vdChjb250ZXh0KQogICAgICAgIHJldHVybiBwYWlyLm10RmlsZXMuYWxsIHsgZiAtPiBGaWxlKHIsIGYucmVsUGF0aCkubGV0IHsgaXQuZXhpc3RzKCkgJiYgaXQubGVuZ3RoKCkgPT0gZi5ieXRlcyB9IH0KICAgIH0KCiAgICBmdW4gcmVhZHkoY29udGV4dDogQ29udGV4dCwgcGFpcjogUGFpclBhY2spOiBCb29sZWFuID0KICAgICAgICBzaGFyZWRSZWFkeShjb250ZXh0KSAmJiBtdFJlYWR5KGNvbnRleHQsIHBhaXIpICYmIHZvaWNlUmVhZHkoY29udGV4dCwgcGFpci52b2ljZSkKCiAgICAvKiogQnl0ZXMgc3RpbGwgbWlzc2luZyBmb3IgW3BhaXJdIChzaGFyZWQgY291bnRlZCBvbmNlKS4gKi8KICAgIGZ1biBtaXNzaW5nQnl0ZXMoY29udGV4dDogQ29udGV4dCwgcGFpcjogUGFpclBhY2spOiBMb25nIHsKICAgICAgICB2YXIgbiA9IDBMCiAgICAgICAgaWYgKCFzaGFyZWRSZWFkeShjb250ZXh0KSkgbiArPSBzaGFyZWRCeXRlcwogICAgICAgIGlmICghbXRSZWFkeShjb250ZXh0LCBwYWlyKSkgbiArPSBwYWlyLm10Qnl0ZXMKICAgICAgICBpZiAoIXZvaWNlUmVhZHkoY29udGV4dCwgcGFpci52b2ljZSkpIG4gKz0gcGFpci52b2ljZS50YXJiYWxsLmJ5dGVzCiAgICAgICAgcmV0dXJuIG4KICAgIH0KCiAgICAvKiogSHVtYW4gc2l6ZSBmb3IgVUkgY29weSwgZS5nLiAiMjQyLjYgTUIiLiAqLwogICAgZnVuIG1iKGJ5dGVzOiBMb25nKTogU3RyaW5nID0gU3RyaW5nLmZvcm1hdCgiJS4xZiBNQiIsIGJ5dGVzIC8gMV8wMDBfMDAwLjApCgogICAgLyoqCiAgICAgKiBEb3dubG9hZCBldmVyeXRoaW5nIFtwYWlyXSBuZWVkcyAoc2hhcmVkIGZpbGVzIGZpcnN0KS4gQmxvY2tpbmcg4oCUCiAgICAgKiBjYWxsIGZyb20gYSB3b3JrZXIgdGhyZWFkLiBUaHJvd3Mgb24gYW55IG5ldHdvcmsvc2l6ZSBmYWlsdXJlOwogICAgICogY29tcGxldGVkIGZpbGVzIGFyZSBrZXB0IChlYWNoIGxhbmRzIHZpYSBhIC5wYXJ0IHJlbmFtZSkuCiAgICAgKi8KICAgIGZ1biBkb3dubG9hZChjb250ZXh0OiBDb250ZXh0LCBwYWlyOiBQYWlyUGFjaywgb25Qcm9ncmVzczogKExvbmcsIExvbmcpIC0+IFVuaXQpIHsKICAgICAgICB2YWwgciA9IHJvb3QoY29udGV4dCkKICAgICAgICB2YWwgdG9kbyA9IEFycmF5TGlzdDxQYWNrRmlsZT4oKQogICAgICAgIGZvciAoZiBpbiBzaGFyZWRGaWxlcykgaWYgKCFGaWxlKHIsIGYucmVsUGF0aCkubGV0IHsgaXQuZXhpc3RzKCkgJiYgaXQubGVuZ3RoKCkgPT0gZi5ieXRlcyB9KSB0b2RvLmFkZChmKQogICAgICAgIGZvciAoZiBpbiBwYWlyLm10RmlsZXMpIGlmICghRmlsZShyLCBmLnJlbFBhdGgpLmxldCB7IGl0LmV4aXN0cygpICYmIGl0Lmxlbmd0aCgpID09IGYuYnl0ZXMgfSkgdG9kby5hZGQoZikKICAgICAgICBpZiAoIXZvaWNlUmVhZHkoY29udGV4dCwgcGFpci52b2ljZSkpIHRvZG8uYWRkKHBhaXIudm9pY2UudGFyYmFsbCkKICAgICAgICB2YWwgdG90YWwgPSB0b2RvLnN1bU9mIHsgaXQuYnl0ZXMgfQogICAgICAgIHZhciBkb25lID0gMEwKICAgICAgICBvblByb2dyZXNzKDAsIHRvdGFsKQogICAgICAgIGZvciAoZiBpbiB0b2RvKSB7CiAgICAgICAgICAgIHZhbCBkZXN0ID0gRmlsZShyLCBmLnJlbFBhdGgpCiAgICAgICAgICAgIGZldGNoKGYsIGRlc3QpIHsgbiAtPiBvblByb2dyZXNzKGRvbmUgKyBuLCB0b3RhbCkgfQogICAgICAgICAgICBkb25lICs9IGYuYnl0ZXMKICAgICAgICAgICAgb25Qcm9ncmVzcyhkb25lLCB0b3RhbCkKICAgICAgICAgICAgaWYgKGYuZXh0cmFjdFRhckJ6MikgZXh0cmFjdFZvaWNlUGFjayhkZXN0LCBGaWxlKHIsIHBhaXIudm9pY2Uudm9pY2VEaXIpKQogICAgICAgIH0KICAgIH0KCiAgICBwcml2YXRlIGZ1biBmZXRjaChmOiBQYWNrRmlsZSwgZGVzdDogRmlsZSwgb25CeXRlczogKExvbmcpIC0+IFVuaXQpIHsKICAgICAgICBkZXN0LnBhcmVudEZpbGU/Lm1rZGlycygpCiAgICAgICAgdmFsIHBhcnQgPSBGaWxlKGRlc3QucGFyZW50RmlsZSwgZGVzdC5uYW1lICsgIi5wYXJ0IikKICAgICAgICB2YWwgY29ubiA9IFVSTChmLnVybCkub3BlbkNvbm5lY3Rpb24oKSBhcyBIdHRwVVJMQ29ubmVjdGlvbgogICAgICAgIGNvbm4uY29ubmVjdFRpbWVvdXQgPSAyMF8wMDAKICAgICAgICBjb25uLnJlYWRUaW1lb3V0ID0gNjBfMDAwCiAgICAgICAgY29ubi5pbnN0YW5jZUZvbGxvd1JlZGlyZWN0cyA9IHRydWUKICAgICAgICB2YWwgY29kZSA9IGNvbm4ucmVzcG9uc2VDb2RlCiAgICAgICAgaWYgKGNvZGUgIWluIDIwMC4uMjk5KSB0aHJvdyBJbGxlZ2FsU3RhdGVFeGNlcHRpb24oIkhUVFAgJGNvZGUgZm9yICR7Zi5yZWxQYXRofSIpCiAgICAgICAgY29ubi5pbnB1dFN0cmVhbS51c2UgeyBpbnB1dCAtPgogICAgICAgICAgICBGaWxlT3V0cHV0U3RyZWFtKHBhcnQpLnVzZSB7IG91dCAtPgogICAgICAgICAgICAgICAgdmFsIGJ1ZiA9IEJ5dGVBcnJheSgyNTYgKiAxMDI0KQogICAgICAgICAgICAgICAgdmFyIG46IEludAogICAgICAgICAgICAgICAgdmFyIGdvdCA9IDBMCiAgICAgICAgICAgICAgICB3aGlsZSAoaW5wdXQucmVhZChidWYpLmFsc28geyBuID0gaXQgfSA+PSAwKSB7CiAgICAgICAgICAgICAgICAgICAgaWYgKG4gPiAwKSB7IG91dC53cml0ZShidWYsIDAsIG4pOyBnb3QgKz0gbjsgb25CeXRlcyhnb3QpIH0KICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQogICAgICAgIH0KICAgICAgICBpZiAocGFydC5sZW5ndGgoKSAhPSBmLmJ5dGVzKSB7CiAgICAgICAgICAgIHBhcnQuZGVsZXRlKCkKICAgICAgICAgICAgdGhyb3cgSWxsZWdhbFN0YXRlRXhjZXB0aW9uKCJTaXplIG1pc21hdGNoIGZvciAke2YucmVsUGF0aH06IGdvdCAke3BhcnQubGVuZ3RoKCl9LCBleHBlY3RlZCAke2YuYnl0ZXN9IikKICAgICAgICB9CiAgICAgICAgaWYgKGRlc3QuZXhpc3RzKCkpIGRlc3QuZGVsZXRlKCkKICAgICAgICBpZiAoIXBhcnQucmVuYW1lVG8oZGVzdCkpIHRocm93IElsbGVnYWxTdGF0ZUV4Y2VwdGlvbigiQ291bGQgbm90IG1vdmUgJHtmLnJlbFBhdGh9IGludG8gcGxhY2UiKQogICAgfQoKICAgIC8qKiBUaGUgUGlwZXIgdGFyYmFsbCB3cmFwcyBldmVyeXRoaW5nIGluIGEgdG9wIGZvbGRlcjsgZmxhdHRlbiBpdCBpbnRvIFt2b2ljZURpcl0uICovCiAgICBwcml2YXRlIGZ1biBleHRyYWN0Vm9pY2VQYWNrKHRhcmJhbGw6IEZpbGUsIHZvaWNlRGlyOiBGaWxlKSB7CiAgICAgICAgdm9pY2VEaXIubWtkaXJzKCkKICAgICAgICB2YWwgZmlzID0gamF2YS5pby5GaWxlSW5wdXRTdHJlYW0odGFyYmFsbCkKICAgICAgICBUYXJBcmNoaXZlSW5wdXRTdHJlYW0oQlppcDJDb21wcmVzc29ySW5wdXRTdHJlYW0oQnVmZmVyZWRJbnB1dFN0cmVhbShmaXMpKSkudXNlIHsgdGFyIC0+CiAgICAgICAgICAgIHZhciBlbnRyeSA9IHRhci5uZXh0RW50cnkKICAgICAgICAgICAgd2hpbGUgKGVudHJ5ICE9IG51bGwpIHsKICAgICAgICAgICAgICAgIHZhbCByZWwgPSBlbnRyeS5uYW1lLnN1YnN0cmluZ0FmdGVyKCcvJywgIiIpCiAgICAgICAgICAgICAgICBpZiAocmVsLmlzTm90RW1wdHkoKSkgewogICAgICAgICAgICAgICAgICAgIHZhbCBvdXQgPSBGaWxlKHZvaWNlRGlyLCByZWwpCiAgICAgICAgICAgICAgICAgICAgaWYgKGVudHJ5LmlzRGlyZWN0b3J5KSBvdXQubWtkaXJzKCkKICAgICAgICAgICAgICAgICAgICBlbHNlIHsKICAgICAgICAgICAgICAgICAgICAgICAgb3V0LnBhcmVudEZpbGU/Lm1rZGlycygpCiAgICAgICAgICAgICAgICAgICAgICAgIEZpbGVPdXRwdXRTdHJlYW0ob3V0KS51c2UgeyBvIC0+IHRhci5jb3B5VG8obykgfQogICAgICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgICAgIGVudHJ5ID0gdGFyLm5leHRFbnRyeQogICAgICAgICAgICB9CiAgICAgICAgfQogICAgICAgIHRhcmJhbGwuZGVsZXRlKCkKICAgIH0KfQo=
+package com.nouman.dubvault.quick
+
+import android.content.Context
+import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
+import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
+import java.io.BufferedInputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Quick Mode model packs: what to download, from where, and how big —
+ * every size below was measured on the actual files during the build
+ * (TEST-REPORT.md Phases 8B + 10), and the downloader verifies the byte
+ * count of every file before calling it done.
+ *
+ * Phase 10: Quick Mode is organised as source→target PAIRS, because
+ * English arrived as a target. Proven pairs (full chain validated at
+ * model level on the build machine):
+ *   en→es, en→hi (Phase 8B), hi→en, es→en (Phase 10).
+ * Urdu→English is NOT offered: the maintained Xenova Opus-MT export
+ * for opus-mt-ur-en returns HTTP 401 (no such export); the only
+ * alternatives are unvalidated third-party uploads, which we do not
+ * ship. Urdu→English works via Forge Link (PC, Argos ur→en).
+ *
+ * Sources are the projects' own official releases only:
+ *  - sherpa-onnx GitHub releases (ASR/VAD/TTS packs)
+ *  - csukuangfj's sherpa-onnx model repos on HuggingFace (Whisper files)
+ *  - Xenova's Opus-MT ONNX exports on HuggingFace (translation)
+ * Models land in the app's private storage; nothing is bundled in the APK.
+ */
+object QuickModels {
+
+    data class PackFile(val url: String, val relPath: String, val bytes: Long, val extractTarBz2: Boolean = false)
+
+    data class VoicePack(
+        val code: String,
+        val displayName: String,
+        val voiceDir: String,
+        val voiceModel: String,
+        val tarball: PackFile
+    )
+
+    data class PairPack(
+        val src: String,
+        val tgt: String,
+        val mtDir: String,
+        val mtFiles: List<PackFile>,
+        val voice: VoicePack
+    ) {
+        val code: String get() = "$src-$tgt"
+        val label: String get() = "${langName(src)} → ${langName(tgt)}"
+        val mtBytes: Long get() = mtFiles.sumOf { it.bytes }
+        val totalBytes: Long get() = mtBytes + voice.tarball.bytes
+    }
+
+    fun langName(code: String): String = when (code) {
+        "en" -> "English"; "es" -> "Spanish"; "hi" -> "Hindi"; "ur" -> "Urdu"
+        else -> code
+    }
+
+    private const val GH = "https://github.com/k2-fsa/sherpa-onnx/releases/download"
+    private const val HF_WHISPER = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main"
+    private const val HF_MT = "https://huggingface.co/Xenova"
+
+    /** Shared by every pair: VAD + Whisper-tiny (multilingual ASR). */
+    val sharedFiles: List<PackFile> = listOf(
+        PackFile("$GH/asr-models/silero_vad_v5.onnx", "shared/silero_vad_v5.onnx", 2_313_101),
+        PackFile("$HF_WHISPER/tiny-encoder.int8.onnx", "shared/tiny-encoder.int8.onnx", 12_937_772),
+        PackFile("$HF_WHISPER/tiny-decoder.int8.onnx", "shared/tiny-decoder.int8.onnx", 89_855_401),
+        PackFile("$HF_WHISPER/tiny-tokens.txt", "shared/tiny-tokens.txt", 816_730),
+    )
+    val sharedBytes: Long get() = sharedFiles.sumOf { it.bytes }
+
+    private fun mtFiles(repo: String, dir: String, enc: Long, dec: Long, decPast: Long, tok: Long): List<PackFile> = listOf(
+        PackFile("$HF_MT/$repo/resolve/main/onnx/encoder_model_int8.onnx", "$dir/encoder_model_int8.onnx", enc),
+        PackFile("$HF_MT/$repo/resolve/main/onnx/decoder_model_quantized.onnx", "$dir/decoder_model_quantized.onnx", dec),
+        PackFile("$HF_MT/$repo/resolve/main/onnx/decoder_with_past_model_quantized.onnx", "$dir/decoder_with_past_model_quantized.onnx", decPast),
+        PackFile("$HF_MT/$repo/resolve/main/tokenizer.json", "$dir/tokenizer.json", tok),
+    )
+
+    val voiceEs = VoicePack("es", "Spanish", "voice-es", "es_ES-davefx-medium.onnx",
+        PackFile("$GH/tts-models/vits-piper-es_ES-davefx-medium.tar.bz2", "voice-es.tar.bz2", 67_184_952, extractTarBz2 = true))
+    val voiceHi = VoicePack("hi", "Hindi", "voice-hi", "hi_IN-pratham-medium.onnx",
+        PackFile("$GH/tts-models/vits-piper-hi_IN-pratham-medium.tar.bz2", "voice-hi.tar.bz2", 67_238_438, extractTarBz2 = true))
+    val voiceEn = VoicePack("en", "English", "voice-en", "en_US-lessac-medium.onnx",
+        PackFile("$GH/tts-models/vits-piper-en_US-lessac-medium.tar.bz2", "voice-en.tar.bz2", 67_230_653, extractTarBz2 = true))
+
+    val pairs: List<PairPack> = listOf(
+        PairPack("en", "es", "mt-es",
+            mtFiles("opus-mt-en-es", "mt-es", 52_726_553, 59_842_102, 56_570_638, 6_262_682), voiceEs),
+        PairPack("en", "hi", "mt-hi",
+            mtFiles("opus-mt-en-hi", "mt-hi", 51_164_441, 58_267_786, 54_996_322, 6_679_560), voiceHi),
+        PairPack("hi", "en", "mt-hien",
+            mtFiles("opus-mt-hi-en", "mt-hien", 50_743_065, 57_843_118, 54_571_654, 6_578_153), voiceEn),
+        PairPack("es", "en", "mt-esen",
+            mtFiles("opus-mt-es-en", "mt-esen", 52_726_552, 59_842_102, 56_570_638, 6_262_682), voiceEn),
+    )
+
+    fun pair(code: String): PairPack = pairs.first { it.code == code }
+    fun pair(src: String, tgt: String): PairPack? = pairs.firstOrNull { it.src == src && it.tgt == tgt }
+    fun targetsFor(src: String): List<PairPack> = pairs.filter { it.src == src }
+    val sources: List<String> get() = pairs.map { it.src }.distinct()
+
+    fun root(context: Context): File {
+        val base = context.getExternalFilesDir("quickmodels") ?: File(context.filesDir, "quickmodels")
+        if (!base.exists()) base.mkdirs()
+        return base
+    }
+
+    fun sharedReady(context: Context): Boolean =
+        sharedFiles.all { f -> File(root(context), f.relPath).let { it.exists() && it.length() == f.bytes } }
+
+    fun voiceReady(context: Context, voice: VoicePack): Boolean {
+        val r = root(context)
+        return File(r, "${voice.voiceDir}/${voice.voiceModel}").exists() &&
+            File(r, "${voice.voiceDir}/tokens.txt").exists() &&
+            File(r, "${voice.voiceDir}/espeak-ng-data").isDirectory
+    }
+
+    fun mtReady(context: Context, pair: PairPack): Boolean {
+        val r = root(context)
+        return pair.mtFiles.all { f -> File(r, f.relPath).let { it.exists() && it.length() == f.bytes } }
+    }
+
+    fun ready(context: Context, pair: PairPack): Boolean =
+        sharedReady(context) && mtReady(context, pair) && voiceReady(context, pair.voice)
+
+    /** Bytes still missing for [pair] (shared counted once). */
+    fun missingBytes(context: Context, pair: PairPack): Long {
+        var n = 0L
+        if (!sharedReady(context)) n += sharedBytes
+        if (!mtReady(context, pair)) n += pair.mtBytes
+        if (!voiceReady(context, pair.voice)) n += pair.voice.tarball.bytes
+        return n
+    }
+
+    /** Human size for UI copy, e.g. "242.6 MB". */
+    fun mb(bytes: Long): String = String.format("%.1f MB", bytes / 1_000_000.0)
+
+    /**
+     * Download everything [pair] needs (shared files first). Blocking —
+     * call from a worker thread. Throws on any network/size failure;
+     * completed files are kept (each lands via a .part rename).
+     */
+    fun download(context: Context, pair: PairPack, onProgress: (Long, Long) -> Unit) {
+        val r = root(context)
+        val todo = ArrayList<PackFile>()
+        for (f in sharedFiles) if (!File(r, f.relPath).let { it.exists() && it.length() == f.bytes }) todo.add(f)
+        for (f in pair.mtFiles) if (!File(r, f.relPath).let { it.exists() && it.length() == f.bytes }) todo.add(f)
+        if (!voiceReady(context, pair.voice)) todo.add(pair.voice.tarball)
+        val total = todo.sumOf { it.bytes }
+        var done = 0L
+        onProgress(0, total)
+        for (f in todo) {
+            val dest = File(r, f.relPath)
+            fetch(f, dest) { n -> onProgress(done + n, total) }
+            done += f.bytes
+            onProgress(done, total)
+            if (f.extractTarBz2) extractVoicePack(dest, File(r, pair.voice.voiceDir))
+        }
+    }
+
+    private fun fetch(f: PackFile, dest: File, onBytes: (Long) -> Unit) {
+        dest.parentFile?.mkdirs()
+        val part = File(dest.parentFile, dest.name + ".part")
+        val conn = URL(f.url).openConnection() as HttpURLConnection
+        conn.connectTimeout = 20_000
+        conn.readTimeout = 60_000
+        conn.instanceFollowRedirects = true
+        val code = conn.responseCode
+        if (code !in 200..299) throw IllegalStateException("HTTP $code for ${f.relPath}")
+        conn.inputStream.use { input ->
+            FileOutputStream(part).use { out ->
+                val buf = ByteArray(256 * 1024)
+                var n: Int
+                var got = 0L
+                while (input.read(buf).also { n = it } >= 0) {
+                    if (n > 0) { out.write(buf, 0, n); got += n; onBytes(got) }
+                }
+            }
+        }
+        if (part.length() != f.bytes) {
+            part.delete()
+            throw IllegalStateException("Size mismatch for ${f.relPath}: got ${part.length()}, expected ${f.bytes}")
+        }
+        if (dest.exists()) dest.delete()
+        if (!part.renameTo(dest)) throw IllegalStateException("Could not move ${f.relPath} into place")
+    }
+
+    /** The Piper tarball wraps everything in a top folder; flatten it into [voiceDir]. */
+    private fun extractVoicePack(tarball: File, voiceDir: File) {
+        voiceDir.mkdirs()
+        val fis = java.io.FileInputStream(tarball)
+        TarArchiveInputStream(BZip2CompressorInputStream(BufferedInputStream(fis))).use { tar ->
+            var entry = tar.nextEntry
+            while (entry != null) {
+                val rel = entry.name.substringAfter('/', "")
+                if (rel.isNotEmpty()) {
+                    val out = File(voiceDir, rel)
+                    if (entry.isDirectory) out.mkdirs()
+                    else {
+                        out.parentFile?.mkdirs()
+                        FileOutputStream(out).use { o -> tar.copyTo(o) }
+                    }
+                }
+                entry = tar.nextEntry
+            }
+        }
+        tarball.delete()
+    }
+}
