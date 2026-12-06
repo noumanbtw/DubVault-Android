@@ -1,5 +1,3 @@
-import java.net.URI
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -20,8 +18,16 @@ val fetchSherpaOnnx by tasks.registering {
         sherpaAar.parentFile.mkdirs()
         val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/" +
             "v$sherpaVersion/sherpa-onnx-$sherpaVersion.aar"
-        URI(url).toURL().openStream().use { input ->
-            sherpaAar.outputStream().use { output -> input.copyTo(output) }
+        // curl is present on every CI runner and on the dev box; the JVM's
+        // own HTTPS stack proved unreliable behind some proxies.
+        val proc = ProcessBuilder(
+            "curl", "-fL", "--retry", "3", "-o", sherpaAar.absolutePath, url
+        ).redirectErrorStream(true).start()
+        val out = proc.inputStream.readBytes().toString(Charsets.UTF_8)
+        val code = proc.waitFor()
+        println("fetchSherpaOnnx: curl exit=$code size=${sherpaAar.length()} $out")
+        if (code != 0 || sherpaAar.length() < 1_000_000L) {
+            throw GradleException("sherpa-onnx AAR download failed (curl exit $code)")
         }
     }
 }
