@@ -1,1 +1,473 @@
-cGFja2FnZSBjb20ubm91bWFuLmR1YnZhdWx0LnF1aWNrCgppbXBvcnQgYW5kcm9pZC5jb250ZW50LkNvbnRleHQKaW1wb3J0IGFuZHJvaWQubmV0LlVyaQppbXBvcnQgY29tLmsyZnNhLnNoZXJwYS5vbm54LkZlYXR1cmVDb25maWcKaW1wb3J0IGNvbS5rMmZzYS5zaGVycGEub25ueC5PZmZsaW5lTW9kZWxDb25maWcKaW1wb3J0IGNvbS5rMmZzYS5zaGVycGEub25ueC5PZmZsaW5lUmVjb2duaXplcgppbXBvcnQgY29tLmsyZnNhLnNoZXJwYS5vbm54Lk9mZmxpbmVSZWNvZ25pemVyQ29uZmlnCmltcG9ydCBjb20uazJmc2Euc2hlcnBhLm9ubnguT2ZmbGluZVR0cwppbXBvcnQgY29tLmsyZnNhLnNoZXJwYS5vbm54Lk9mZmxpbmVUdHNDb25maWcKaW1wb3J0IGNvbS5rMmZzYS5zaGVycGEub25ueC5PZmZsaW5lVHRzTW9kZWxDb25maWcKaW1wb3J0IGNvbS5rMmZzYS5zaGVycGEub25ueC5PZmZsaW5lVHRzVml0c01vZGVsQ29uZmlnCmltcG9ydCBjb20uazJmc2Euc2hlcnBhLm9ubnguT2ZmbGluZVdoaXNwZXJNb2RlbENvbmZpZwppbXBvcnQgY29tLmsyZnNhLnNoZXJwYS5vbm54LlNpbGVyb1ZhZE1vZGVsQ29uZmlnCmltcG9ydCBjb20uazJmc2Euc2hlcnBhLm9ubnguVmFkCmltcG9ydCBjb20uazJmc2Euc2hlcnBhLm9ubnguVmFkTW9kZWxDb25maWcKaW1wb3J0IGphdmEuaW8uRmlsZQppbXBvcnQgamF2YS5pby5SYW5kb21BY2Nlc3NGaWxlCmltcG9ydCBrb3RsaW4ubWF0aC5taW4KCi8qKgogKiBUaGUgUXVpY2sgTW9kZSBwaXBlbGluZSDigJQgYSB3aG9sZSBkdWIgb24gdGhlIHBob25lLCBubyBQQzoKICoKICogICB2aWRlbyAtPiBzdHJlYW0tZGVjb2RlIGF1ZGlvIFRPIERJU0sgLT4gU2lsZXJvIFZBRCBmaW5kcyB0aGUgc3BlZWNoCiAqICAgICAgICAgLT4gV2hpc3Blci10aW55IHRyYW5zY3JpYmVzIGVhY2ggc3BlZWNoIHNlZ21lbnQgKHNvdXJjZSBsYW5nKQogKiAgICAgICAgIC0+IE9wdXMtTVQgdHJhbnNsYXRlcyBpdCBvbi1kZXZpY2UKICogICAgICAgICAtPiBQaXBlciBzcGVha3MgaXQgaW4gdGhlIHRhcmdldCBsYW5ndWFnZSdzIG93biB2b2ljZQogKiAgICAgICAgIC0+IFdTT0xBIGZpdHMgZWFjaCBsaW5lIGludG8gaXRzIG9yaWdpbmFsIHRpbWUgc2xvdAogKiAgICAgICAgIC0+IG1peCBvbiBkaXNrOiBvcmlnaW5hbCBhdWRpbyBkdWNrZWQgdG8gfjEyJSB1bmRlciBlYWNoCiAqICAgICAgICAgICAgZHViYmVkIGxpbmUgKG11c2ljL1NGWCBzdGF5IGF1ZGlibGU7IHRoZXkgYXJlIE5PVAogKiAgICAgICAgICAgIHNlcGFyYXRlZCBvbi1kZXZpY2Ug4oCUIHRoZSBVSSBzYXlzIGV4YWN0bHkgdGhpcykKICogICAgICAgICAtPiBtdXggd2l0aCB0aGUgdW50b3VjaGVkIHZpZGVvIHRyYWNrCiAqCiAqIFBoYXNlIDEwIGhhcmRlbmluZyAodGhlIHYwLjIuMCBjcmFzaCk6IGV2ZXJ5dGhpbmcgaXMgZGlzay1iYWNrZWQgYW5kCiAqIGJsb2NrLXByb2Nlc3NlZCwgZXZlcnkgc3RhZ2UgaXMgd3JhcHBlZCBzbyBhIGZhaWx1cmUgY29tZXMgYmFjayBhcyBhCiAqIFtRdWlja0V4Y2VwdGlvbl0gY2FycnlpbmcgdGhlIFNUQUdFIE5BTUUgKyB0aGUgdW5kZXJseWluZyByZWFzb24sIGFuZAogKiBhIGJyZWFkY3J1bWIgKFtjcnVtYl0pIGlzIHdyaXR0ZW4gYmVmb3JlIGVhY2ggc3RhZ2Ugc28gdGhhdCBldmVuIGEKICogbmF0aXZlLWxldmVsIGRlYXRoIGxlYXZlcyAiaXQgc3RvcHBlZCBhdCBzdGFnZSBYIiBldmlkZW5jZSBiZWhpbmQKICogZm9yIHRoZSBuZXh0IGxhdW5jaC4gQmxvY2tpbmc7IHJ1biBvbiBhIHdvcmtlciB0aHJlYWQuCiAqLwpjbGFzcyBRdWlja0R1Yihwcml2YXRlIHZhbCBjb250ZXh0OiBDb250ZXh0KSB7CgogICAgY2xhc3MgUXVpY2tFeGNlcHRpb24odmFsIHN0YWdlOiBTdHJpbmcsIG1lc3NhZ2U6IFN0cmluZywgY2F1c2U6IFRocm93YWJsZT8gPSBudWxsKSA6CiAgICAgICAgRXhjZXB0aW9uKCIkc3RhZ2U6ICRtZXNzYWdlIiwgY2F1c2UpCgogICAgcHJpdmF0ZSBkYXRhIGNsYXNzIFNlZ21lbnQodmFsIHN0YXJ0U2VjOiBEb3VibGUsIHZhbCBlbmRTZWM6IERvdWJsZSwgdmFyIHRleHQ6IFN0cmluZyA9ICIiKQoKICAgIGZ1biBydW4oCiAgICAgICAgdmlkZW9Vcmk6IFVyaSwKICAgICAgICBwYWlyOiBRdWlja01vZGVscy5QYWlyUGFjaywKICAgICAgICB3b3JrRGlyOiBGaWxlLAogICAgICAgIG9uU3RhZ2U6IChTdHJpbmcpIC0+IFVuaXQsCiAgICAgICAgb25Qcm9ncmVzczogKEludCkgLT4gVW5pdCwKICAgICAgICBjcnVtYjogKFN0cmluZykgLT4gVW5pdCA9IHt9CiAgICApOiBGaWxlIHsKICAgICAgICB2YWwgcm9vdCA9IFF1aWNrTW9kZWxzLnJvb3QoY29udGV4dCkKICAgICAgICBpZiAoIVF1aWNrTW9kZWxzLnJlYWR5KGNvbnRleHQsIHBhaXIpKSB7CiAgICAgICAgICAgIHRocm93IFF1aWNrRXhjZXB0aW9uKCJNb2RlbHMiLCAiTW9kZWxzIGZvciAke3BhaXIubGFiZWx9IGFyZSBub3QgZG93bmxvYWRlZCB5ZXQuIikKICAgICAgICB9CiAgICAgICAgd29ya0Rpci5ta2RpcnMoKQoKICAgICAgICAvLyAtLS0tIFN0YWdlOiBwcm9iZSAoZHVyYXRpb24gQkVGT1JFIGFueSBkZWNvZGluZykgLS0tLQogICAgICAgIHN0YWdlKCJSZWFkaW5nIHRoZSB2aWRlbyIsIG9uU3RhZ2UsIGNydW1iKQogICAgICAgIHZhbCBpbmZvID0gdHJ5IHsKICAgICAgICAgICAgTWVkaWFUb29scy5wcm9iZShjb250ZXh0LCB2aWRlb1VyaSkKICAgICAgICB9IGNhdGNoIChlOiBUaHJvd2FibGUpIHsKICAgICAgICAgICAgdGhyb3cgUXVpY2tFeGNlcHRpb24oIlJlYWRpbmcgdGhlIHZpZGVvIiwgIkNvdWxkIG5vdCByZWFkIHRoYXQgZmlsZTogJHtlLm1lc3NhZ2V9IiwgZSkKICAgICAgICB9CiAgICAgICAgaWYgKCFpbmZvLmhhc1ZpZGVvKSB0aHJvdyBRdWlja0V4Y2VwdGlvbigiUmVhZGluZyB0aGUgdmlkZW8iLCAiVGhhdCBmaWxlIGhhcyBubyB2aWRlbyB0cmFjay4iKQogICAgICAgIGlmICghaW5mby5oYXNBdWRpbykgdGhyb3cgUXVpY2tFeGNlcHRpb24oIlJlYWRpbmcgdGhlIHZpZGVvIiwgIlRoYXQgdmlkZW8gaGFzIG5vIGF1ZGlvIHRyYWNrIHRvIGR1Yi4iKQogICAgICAgIGlmIChpbmZvLmR1cmF0aW9uU2VjID4gTUFYX1NFQ09ORFMpIHRocm93IFF1aWNrRXhjZXB0aW9uKAogICAgICAgICAgICAiUmVhZGluZyB0aGUgdmlkZW8iLAogICAgICAgICAgICAiUXVpY2sgTW9kZSBkdWJzIGNsaXBzIHVwIHRvICR7TUFYX1NFQ09ORFMudG9JbnQoKX0gc2Vjb25kcyBvbiB0aGUgcGhvbmUg4oCUICIgKwogICAgICAgICAgICAgICAgInRoaXMgb25lIGlzICR7aW5mby5kdXJhdGlvblNlYy50b0ludCgpfXMuIExvbmdlciB2aWRlb3MgYmVsb25nIHRvIEZvcmdlIExpbmsgKFBDKS4iKQoKICAgICAgICAvLyAtLS0tIFN0YWdlOiBkZWNvZGUgKHN0cmVhbWluZywgY2FwcGVkLCBkaXNrLWJhY2tlZCkgLS0tLQogICAgICAgIHN0YWdlKCJFeHRyYWN0aW5nIHRoZSBhdWRpbyIsIG9uU3RhZ2UsIGNydW1iKQogICAgICAgIHZhbCBwY20gPSB0cnkgewogICAgICAgICAgICBNZWRpYVRvb2xzLmRlY29kZVRvRmlsZXMoY29udGV4dCwgdmlkZW9VcmksIHdvcmtEaXIsIE1BWF9TRUNPTkRTKSB7IHNlYyAtPgogICAgICAgICAgICAgICAgb25Qcm9ncmVzcygoc2VjIC8gTUFYX1NFQ09ORFMgKiA4KS50b0ludCgpLmNvZXJjZUluKDAsIDgpKQogICAgICAgICAgICB9CiAgICAgICAgfSBjYXRjaCAoZTogTWVkaWFUb29scy5NZWRpYUV4Y2VwdGlvbikgewogICAgICAgICAgICB0aHJvdyBRdWlja0V4Y2VwdGlvbigiRXh0cmFjdGluZyB0aGUgYXVkaW8iLCBlLm1lc3NhZ2UgPzogImRlY29kZSBmYWlsZWQiLCBlKQogICAgICAgIH0gY2F0Y2ggKGU6IE91dE9mTWVtb3J5RXJyb3IpIHsKICAgICAgICAgICAgdGhyb3cgUXVpY2tFeGNlcHRpb24oIkV4dHJhY3RpbmcgdGhlIGF1ZGlvIiwKICAgICAgICAgICAgICAgICJUaGUgcGhvbmUgcmFuIG91dCBvZiBtZW1vcnkgZGVjb2RpbmcgdGhpcyBmaWxlLiBUcnkgYSBzaG9ydGVyIG9yIHNtYWxsZXIgY2xpcC4iLCBlKQogICAgICAgIH0gY2F0Y2ggKGU6IFRocm93YWJsZSkgewogICAgICAgICAgICB0aHJvdyBRdWlja0V4Y2VwdGlvbigiRXh0cmFjdGluZyB0aGUgYXVkaW8iLCAiRGVjb2RlciBmYWlsZWQ6ICR7ZS5tZXNzYWdlfSIsIGUpCiAgICAgICAgfQogICAgICAgIG9uUHJvZ3Jlc3MoMTApCgogICAgICAgIC8vIC0tLS0gU3RhZ2U6IFZBRCAtLS0tCiAgICAgICAgdmFsIHNlZ21lbnRzID0gZGV0ZWN0U3BlZWNoKHJvb3QsIHBjbSwgb25TdGFnZSwgY3J1bWIpCiAgICAgICAgaWYgKHNlZ21lbnRzLmlzRW1wdHkoKSkgdGhyb3cgUXVpY2tFeGNlcHRpb24oIkxpc3RlbmluZyBmb3Igc3BlZWNoIiwgIk5vIHNwZWVjaCB3YXMgZGV0ZWN0ZWQgaW4gdGhpcyB2aWRlby4iKQogICAgICAgIG9uUHJvZ3Jlc3MoMjApCgogICAgICAgIC8vIC0tLS0gU3RhZ2U6IEFTUiAtLS0tCiAgICAgICAgdHJhbnNjcmliZShyb290LCBwY20sIHNlZ21lbnRzLCBwYWlyLnNyYywgb25TdGFnZSwgY3J1bWIpCiAgICAgICAgdmFsIHNwb2tlbiA9IHNlZ21lbnRzLmZpbHRlciB7IGl0LnRleHQuaXNOb3RCbGFuaygpIH0KICAgICAgICBpZiAoc3Bva2VuLmlzRW1wdHkoKSkgdGhyb3cgUXVpY2tFeGNlcHRpb24oIlRyYW5zY3JpYmluZyIsICJTcGVlY2ggd2FzIGRldGVjdGVkIGJ1dCBub3RoaW5nIGNvdWxkIGJlIHRyYW5zY3JpYmVkLiIpCiAgICAgICAgb25Qcm9ncmVzcyg0MCkKCiAgICAgICAgLy8gLS0tLSBTdGFnZXM6IHRyYW5zbGF0ZSArIHNwZWFrICsgbWl4IChwZXIgc2VnbWVudCwgb24gZGlzaykgLS0tLQogICAgICAgIHN0YWdlKCJQcmVwYXJpbmcgdGhlIG1peCIsIG9uU3RhZ2UsIGNydW1iKQogICAgICAgIHZhbCBtaXhlZEZpbGUgPSBGaWxlKHdvcmtEaXIsICJtaXhlZC5wY20iKQogICAgICAgIHRyeSB7CiAgICAgICAgICAgIE1lZGlhVG9vbHMuY29weUZpbGVTdHJlYW1pbmcocGNtLm9yaWdGaWxlLCBtaXhlZEZpbGUpCiAgICAgICAgfSBjYXRjaCAoZTogVGhyb3dhYmxlKSB7CiAgICAgICAgICAgIHRocm93IFF1aWNrRXhjZXB0aW9uKCJQcmVwYXJpbmcgdGhlIG1peCIsICJDb3VsZCBub3Qgc3RhZ2UgdGhlIGF1ZGlvIGZvciBtaXhpbmc6ICR7ZS5tZXNzYWdlfSIsIGUpCiAgICAgICAgfQoKICAgICAgICB2YWwgbXREaXIgPSBGaWxlKHJvb3QsIHBhaXIubXREaXIpCiAgICAgICAgdmFsIHRyYW5zbGF0b3IgPSB0cnkgewogICAgICAgICAgICBjcnVtYigiVHJhbnNsYXRpbmcgKGxvYWRpbmcgT3B1cy1NVCkiKQogICAgICAgICAgICBNYXJpYW5UcmFuc2xhdG9yKG10RGlyLCBTcFRva2VuaXplcihGaWxlKG10RGlyLCAidG9rZW5pemVyLmpzb24iKSkpCiAgICAgICAgfSBjYXRjaCAoZTogVGhyb3dhYmxlKSB7CiAgICAgICAgICAgIHRocm93IFF1aWNrRXhjZXB0aW9uKCJUcmFuc2xhdGluZyIsCiAgICAgICAgICAgICAgICAiVGhlIG9uLWRldmljZSB0cmFuc2xhdGlvbiBlbmdpbmUgZmFpbGVkIHRvIHN0YXJ0OiAke2UubWVzc2FnZX0iLCBlKQogICAgICAgIH0KICAgICAgICB2YWwgdHRzID0gdHJ5IHsKICAgICAgICAgICAgY3J1bWIoIlNwZWFraW5nIChsb2FkaW5nIFBpcGVyIHZvaWNlKSIpCiAgICAgICAgICAgIGNyZWF0ZVR0cyhGaWxlKHJvb3QsIHBhaXIudm9pY2Uudm9pY2VEaXIpLCBwYWlyLnZvaWNlKQogICAgICAgIH0gY2F0Y2ggKGU6IFRocm93YWJsZSkgewogICAgICAgICAgICB0cnkgeyB0cmFuc2xhdG9yLmNsb3NlKCkgfSBjYXRjaCAoZTI6IEV4Y2VwdGlvbikge30KICAgICAgICAgICAgdGhyb3cgUXVpY2tFeGNlcHRpb24oIlNwZWFraW5nIiwgIlRoZSBvbi1kZXZpY2Ugdm9pY2UgZmFpbGVkIHRvIHN0YXJ0OiAke2UubWVzc2FnZX0iLCBlKQogICAgICAgIH0KICAgICAgICB0cnkgewogICAgICAgICAgICB2YWwgc3IgPSBwY20uc2FtcGxlUmF0ZQogICAgICAgICAgICB2YWwgY2ggPSBwY20uY2hhbm5lbHMKICAgICAgICAgICAgdmFsIHRvdGFsID0gc3Bva2VuLnNpemUKICAgICAgICAgICAgdmFyIGRvbmVDb3VudCA9IDAKICAgICAgICAgICAgUmFuZG9tQWNjZXNzRmlsZShtaXhlZEZpbGUsICJydyIpLnVzZSB7IG1peFJhZiAtPgogICAgICAgICAgICAgICAgUmFuZG9tQWNjZXNzRmlsZShwY20ub3JpZ0ZpbGUsICJyIikudXNlIHsgb3JpZ1JhZiAtPgogICAgICAgICAgICAgICAgICAgIGZvciAoc2VnIGluIHNwb2tlbikgewogICAgICAgICAgICAgICAgICAgICAgICBzdGFnZSgiVHJhbnNsYXRpbmcgdG8gJHtwYWlyLnZvaWNlLmRpc3BsYXlOYW1lfSIsIG9uU3RhZ2UsIGNydW1iKQogICAgICAgICAgICAgICAgICAgICAgICB2YWwgdHJhbnNsYXRlZCA9IHRyeSB7CiAgICAgICAgICAgICAgICAgICAgICAgICAgICB0cmFuc2xhdG9yLnRyYW5zbGF0ZShzZWcudGV4dCkKICAgICAgICAgICAgICAgICAgICAgICAgfSBjYXRjaCAoZTogVGhyb3dhYmxlKSB7CiAgICAgICAgICAgICAgICAgICAgICAgICAgICB0aHJvdyBRdWlja0V4Y2VwdGlvbigiVHJhbnNsYXRpbmciLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICJUcmFuc2xhdGlvbiBmYWlsZWQgb24gbGluZSAke2RvbmVDb3VudCArIDF9OiAke2UubWVzc2FnZX0iLCBlKQogICAgICAgICAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICAgICAgICAgIGlmICh0cmFuc2xhdGVkLmlzQmxhbmsoKSkgeyBkb25lQ291bnQrKzsgY29udGludWUgfQogICAgICAgICAgICAgICAgICAgICAgICBzdGFnZSgiU3BlYWtpbmcgJHtwYWlyLnZvaWNlLmRpc3BsYXlOYW1lfSDigJQgbGluZSAke2RvbmVDb3VudCArIDF9IG9mICR0b3RhbCIsIG9uU3RhZ2UsIGNydW1iKQogICAgICAgICAgICAgICAgICAgICAgICB2YWwgdm9pY2UgPSB0cnkgewogICAgICAgICAgICAgICAgICAgICAgICAgICAgc3ludGhlc2l6ZSh0dHMsIHRyYW5zbGF0ZWQsIHNyKQogICAgICAgICAgICAgICAgICAgICAgICB9IGNhdGNoIChlOiBUaHJvd2FibGUpIHsKICAgICAgICAgICAgICAgICAgICAgICAgICAgIHRocm93IFF1aWNrRXhjZXB0aW9uKCJTcGVha2luZyIsCiAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIlRoZSB2b2ljZSBlbmdpbmUgZmFpbGVkIG9uIGxpbmUgJHtkb25lQ291bnQgKyAxfTogJHtlLm1lc3NhZ2V9IiwgZSkKICAgICAgICAgICAgICAgICAgICAgICAgfQogICAgICAgICAgICAgICAgICAgICAgICB0cnkgewogICAgICAgICAgICAgICAgICAgICAgICAgICAgcGxhY2VWb2ljZShtaXhSYWYsIG9yaWdSYWYsIGNoLCBzciwgc2VnLCB2b2ljZSwgc3Bva2VuLCBwY20uZnJhbWVzKQogICAgICAgICAgICAgICAgICAgICAgICB9IGNhdGNoIChlOiBUaHJvd2FibGUpIHsKICAgICAgICAgICAgICAgICAgICAgICAgICAgIHRocm93IFF1aWNrRXhjZXB0aW9uKCJNaXhpbmciLCAiRmFpbGVkIHBsYWNpbmcgbGluZSAke2RvbmVDb3VudCArIDF9OiAke2UubWVzc2FnZX0iLCBlKQogICAgICAgICAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICAgICAgICAgIGRvbmVDb3VudCsrCiAgICAgICAgICAgICAgICAgICAgICAgIG9uUHJvZ3Jlc3MoNDAgKyAoNTAuMCAqIGRvbmVDb3VudCAvIHRvdGFsKS50b0ludCgpKQogICAgICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQogICAgICAgICAgICBub3JtYWxpemVQZWFrKG1peGVkRmlsZSwgY2gsIHBjbS5mcmFtZXMpCiAgICAgICAgfSBmaW5hbGx5IHsKICAgICAgICAgICAgdHJ5IHsgdHJhbnNsYXRvci5jbG9zZSgpIH0gY2F0Y2ggKGU6IEV4Y2VwdGlvbikge30KICAgICAgICAgICAgdHJ5IHsgdHRzLnJlbGVhc2UoKSB9IGNhdGNoIChlOiBFeGNlcHRpb24pIHt9CiAgICAgICAgfQoKICAgICAgICAvLyAtLS0tIFN0YWdlOiBtdXggLS0tLQogICAgICAgIHN0YWdlKCJCdWlsZGluZyB0aGUgZmluaXNoZWQgdmlkZW8iLCBvblN0YWdlLCBjcnVtYikKICAgICAgICB2YWwgb3V0RmlsZSA9IEZpbGUoY29udGV4dC5jYWNoZURpciwgInF1aWNrZHViXyR7cGFpci5jb2RlfV8ke1N5c3RlbS5jdXJyZW50VGltZU1pbGxpcygpfS5tcDQiKQogICAgICAgIHRyeSB7CiAgICAgICAgICAgIE1lZGlhVG9vbHMubXV4RnJvbUZpbGUoY29udGV4dCwgdmlkZW9VcmksIG1peGVkRmlsZSwgcGNtLnNhbXBsZVJhdGUsIHBjbS5jaGFubmVscywgcGNtLmZyYW1lcywgb3V0RmlsZSkKICAgICAgICB9IGNhdGNoIChlOiBUaHJvd2FibGUpIHsKICAgICAgICAgICAgdGhyb3cgUXVpY2tFeGNlcHRpb24oIkJ1aWxkaW5nIHRoZSBmaW5pc2hlZCB2aWRlbyIsICJNdXhpbmcgZmFpbGVkOiAke2UubWVzc2FnZX0iLCBlKQogICAgICAgIH0KICAgICAgICBvblByb2dyZXNzKDEwMCkKICAgICAgICBvblN0YWdlKCJEb25lIikKICAgICAgICByZXR1cm4gb3V0RmlsZQogICAgfQoKICAgIHByaXZhdGUgZnVuIHN0YWdlKG5hbWU6IFN0cmluZywgb25TdGFnZTogKFN0cmluZykgLT4gVW5pdCwgY3J1bWI6IChTdHJpbmcpIC0+IFVuaXQpIHsKICAgICAgICBjcnVtYihuYW1lKQogICAgICAgIG9uU3RhZ2UoIiRuYW1l4oCmIikKICAgIH0KCiAgICAvLyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KCiAgICBwcml2YXRlIGZ1biBkZXRlY3RTcGVlY2gocm9vdDogRmlsZSwgcGNtOiBNZWRpYVRvb2xzLlBjbUZpbGVzLCBvblN0YWdlOiAoU3RyaW5nKSAtPiBVbml0LCBjcnVtYjogKFN0cmluZykgLT4gVW5pdCk6IExpc3Q8U2VnbWVudD4gewogICAgICAgIHN0YWdlKCJMaXN0ZW5pbmcgZm9yIHNwZWVjaCIsIG9uU3RhZ2UsIGNydW1iKQogICAgICAgIHZhbCB2YWQgPSB0cnkgewogICAgICAgICAgICBWYWQoCiAgICAgICAgICAgICAgICBjb250ZXh0LmFzc2V0cywKICAgICAgICAgICAgICAgIFZhZE1vZGVsQ29uZmlnKAogICAgICAgICAgICAgICAgICAgIHNpbGVyb1ZhZE1vZGVsQ29uZmlnID0gU2lsZXJvVmFkTW9kZWxDb25maWcoCiAgICAgICAgICAgICAgICAgICAgICAgIG1vZGVsID0gRmlsZShyb290LCAic2hhcmVkL3NpbGVyb192YWRfdjUub25ueCIpLmFic29sdXRlUGF0aCwKICAgICAgICAgICAgICAgICAgICAgICAgdGhyZXNob2xkID0gMC41ZiwKICAgICAgICAgICAgICAgICAgICAgICAgbWluU2lsZW5jZUR1cmF0aW9uID0gMC41ZiwKICAgICAgICAgICAgICAgICAgICAgICAgbWluU3BlZWNoRHVyYXRpb24gPSAwLjI1ZiwKICAgICAgICAgICAgICAgICAgICAgICAgd2luZG93U2l6ZSA9IDUxMiwKICAgICAgICAgICAgICAgICAgICAgICAgbWF4U3BlZWNoRHVyYXRpb24gPSAyMGYKICAgICAgICAgICAgICAgICAgICApLAogICAgICAgICAgICAgICAgICAgIHNhbXBsZVJhdGUgPSAxNl8wMDAsCiAgICAgICAgICAgICAgICAgICAgbnVtVGhyZWFkcyA9IDIsCiAgICAgICAgICAgICAgICAgICAgcHJvdmlkZXIgPSAiY3B1IiwKICAgICAgICAgICAgICAgICAgICBkZWJ1ZyA9IGZhbHNlCiAgICAgICAgICAgICAgICApCiAgICAgICAgICAgICkKICAgICAgICB9IGNhdGNoIChlOiBUaHJvd2FibGUpIHsKICAgICAgICAgICAgdGhyb3cgUXVpY2tFeGNlcHRpb24oIkxpc3RlbmluZyBmb3Igc3BlZWNoIiwgIlRoZSBzcGVlY2ggZGV0ZWN0b3IgZmFpbGVkIHRvIHN0YXJ0OiAke2UubWVzc2FnZX0iLCBlKQogICAgICAgIH0KICAgICAgICB2YWwgcmF3ID0gQXJyYXlMaXN0PFNlZ21lbnQ+KCkKICAgICAgICB0cnkgewogICAgICAgICAgICAvLyBTdHJlYW0gdGhlIG1vbm8gZmlsZSBpbiAxMCBzIGJsb2NrczsgZmVlZCA1MTItc2FtcGxlIHdpbmRvd3MuCiAgICAgICAgICAgIHZhbCBibG9ja1NhbXBsZXMgPSAxNjBfMDAwCiAgICAgICAgICAgIHZhbCB0b3RhbE1vbm8gPSBwY20ubW9ub1NhbXBsZXMKICAgICAgICAgICAgdmFyIGJsb2NrU3RhcnQgPSAwTAogICAgICAgICAgICB2YWwgd2luZG93ID0gNTEyCiAgICAgICAgICAgIHdoaWxlIChibG9ja1N0YXJ0IDwgdG90YWxNb25vKSB7CiAgICAgICAgICAgICAgICB2YWwgY291bnQgPSBtaW4oYmxvY2tTYW1wbGVzLnRvTG9uZygpLCB0b3RhbE1vbm8gLSBibG9ja1N0YXJ0KS50b0ludCgpCiAgICAgICAgICAgICAgICB2YWwgYmxvY2sgPSBNZWRpYVRvb2xzLnJlYWRNb25vUmFuZ2UocGNtLm1vbm9GaWxlLCBibG9ja1N0YXJ0LCBjb3VudCkKICAgICAgICAgICAgICAgIHZhciBpID0gMAogICAgICAgICAgICAgICAgd2hpbGUgKGkgPCBibG9jay5zaXplKSB7CiAgICAgICAgICAgICAgICAgICAgdmFsIG4gPSBtaW4od2luZG93LCBibG9jay5zaXplIC0gaSkKICAgICAgICAgICAgICAgICAgICB2YWwgY2h1bmsgPSBGbG9hdEFycmF5KHdpbmRvdykKICAgICAgICAgICAgICAgICAgICBibG9jay5jb3B5SW50byhjaHVuaywgMCwgaSwgaSArIG4pCiAgICAgICAgICAgICAgICAgICAgdmFkLmFjY2VwdFdhdmVmb3JtKGNodW5rKQogICAgICAgICAgICAgICAgICAgIHdoaWxlICghdmFkLmVtcHR5KCkpIHsKICAgICAgICAgICAgICAgICAgICAgICAgdmFsIHNlZyA9IHZhZC5mcm9udCgpCiAgICAgICAgICAgICAgICAgICAgICAgIHJhdy5hZGQoU2VnbWVudChzZWcuc3RhcnQgLyAxNjAwMC4wLCAoc2VnLnN0YXJ0ICsgc2VnLnNhbXBsZXMuc2l6ZSkgLyAxNjAwMC4wKSkKICAgICAgICAgICAgICAgICAgICAgICAgdmFkLnBvcCgpCiAgICAgICAgICAgICAgICAgICAgfQogICAgICAgICAgICAgICAgICAgIGkgKz0gbgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICAgICAgYmxvY2tTdGFydCArPSBjb3VudAogICAgICAgICAgICB9CiAgICAgICAgICAgIHZhZC5mbHVzaCgpCiAgICAgICAgICAgIHdoaWxlICghdmFkLmVtcHR5KCkpIHsKICAgICAgICAgICAgICAgIHZhbCBzZWcgPSB2YWQuZnJvbnQoKQogICAgICAgICAgICAgICAgcmF3LmFkZChTZWdtZW50KHNlZy5zdGFydCAvIDE2MDAwLjAsIChzZWcuc3RhcnQgKyBzZWcuc2FtcGxlcy5zaXplKSAvIDE2MDAwLjApKQogICAgICAgICAgICAgICAgdmFkLnBvcCgpCiAgICAgICAgICAgIH0KICAgICAgICB9IGNhdGNoIChlOiBUaHJvd2FibGUpIHsKICAgICAgICAgICAgdGhyb3cgUXVpY2tFeGNlcHRpb24oIkxpc3RlbmluZyBmb3Igc3BlZWNoIiwgIlRoZSBzcGVlY2ggZGV0ZWN0b3IgZmFpbGVkOiAke2UubWVzc2FnZX0iLCBlKQogICAgICAgIH0gZmluYWxseSB7CiAgICAgICAgICAgIHRyeSB7IHZhZC5yZWxlYXNlKCkgfSBjYXRjaCAoZTogRXhjZXB0aW9uKSB7fQogICAgICAgIH0KICAgICAgICB2YWwgbWVyZ2VkID0gQXJyYXlMaXN0PFNlZ21lbnQ+KCkKICAgICAgICBmb3IgKHMgaW4gcmF3LnNvcnRlZEJ5IHsgaXQuc3RhcnRTZWMgfSkgewogICAgICAgICAgICB2YWwgbGFzdCA9IG1lcmdlZC5sYXN0T3JOdWxsKCkKICAgICAgICAgICAgaWYgKGxhc3QgIT0gbnVsbCAmJiBzLnN0YXJ0U2VjIC0gbGFzdC5lbmRTZWMgPCAwLjM1KSB7CiAgICAgICAgICAgICAgICBtZXJnZWRbbWVyZ2VkLmxhc3RJbmRleF0gPSBTZWdtZW50KGxhc3Quc3RhcnRTZWMsIG1heE9mKGxhc3QuZW5kU2VjLCBzLmVuZFNlYykpCiAgICAgICAgICAgIH0gZWxzZSBtZXJnZWQuYWRkKHMpCiAgICAgICAgfQogICAgICAgIHZhbCBvdXQgPSBBcnJheUxpc3Q8U2VnbWVudD4oKQogICAgICAgIGZvciAocyBpbiBtZXJnZWQpIHsKICAgICAgICAgICAgdmFyIHN0YXJ0ID0gcy5zdGFydFNlYwogICAgICAgICAgICB3aGlsZSAocy5lbmRTZWMgLSBzdGFydCA+IDE0LjApIHsKICAgICAgICAgICAgICAgIG91dC5hZGQoU2VnbWVudChzdGFydCwgc3RhcnQgKyAxNC4wKSkKICAgICAgICAgICAgICAgIHN0YXJ0ICs9IDE0LjAKICAgICAgICAgICAgfQogICAgICAgICAgICBpZiAocy5lbmRTZWMgLSBzdGFydCA+PSAwLjMpIG91dC5hZGQoU2VnbWVudChzdGFydCwgcy5lbmRTZWMpKQogICAgICAgIH0KICAgICAgICByZXR1cm4gb3V0CiAgICB9CgogICAgcHJpdmF0ZSBmdW4gdHJhbnNjcmliZShyb290OiBGaWxlLCBwY206IE1lZGlhVG9vbHMuUGNtRmlsZXMsIHNlZ21lbnRzOiBMaXN0PFNlZ21lbnQ+LCBzcmNMYW5nOiBTdHJpbmcsIG9uU3RhZ2U6IChTdHJpbmcpIC0+IFVuaXQsIGNydW1iOiAoU3RyaW5nKSAtPiBVbml0KSB7CiAgICAgICAgc3RhZ2UoIlRyYW5zY3JpYmluZyIsIG9uU3RhZ2UsIGNydW1iKQogICAgICAgIHZhbCBzaGFyZWQgPSBGaWxlKHJvb3QsICJzaGFyZWQiKQogICAgICAgIHZhbCByZWNvZ25pemVyID0gdHJ5IHsKICAgICAgICAgICAgT2ZmbGluZVJlY29nbml6ZXIoCiAgICAgICAgICAgICAgICBjb250ZXh0LmFzc2V0cywKICAgICAgICAgICAgICAgIE9mZmxpbmVSZWNvZ25pemVyQ29uZmlnKAogICAgICAgICAgICAgICAgICAgIGZlYXRDb25maWcgPSBGZWF0dXJlQ29uZmlnKHNhbXBsZVJhdGUgPSAxNl8wMDAsIGZlYXR1cmVEaW0gPSA4MCwgZGl0aGVyID0gMGYpLAogICAgICAgICAgICAgICAgICAgIG1vZGVsQ29uZmlnID0gT2ZmbGluZU1vZGVsQ29uZmlnKAogICAgICAgICAgICAgICAgICAgICAgICB3aGlzcGVyID0gT2ZmbGluZVdoaXNwZXJNb2RlbENvbmZpZygKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuY29kZXIgPSBGaWxlKHNoYXJlZCwgInRpbnktZW5jb2Rlci5pbnQ4Lm9ubngiKS5hYnNvbHV0ZVBhdGgsCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBkZWNvZGVyID0gRmlsZShzaGFyZWQsICJ0aW55LWRlY29kZXIuaW50OC5vbm54IikuYWJzb2x1dGVQYXRoLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgbGFuZ3VhZ2UgPSBzcmNMYW5nLAogICAgICAgICAgICAgICAgICAgICAgICAgICAgdGFzayA9ICJ0cmFuc2NyaWJlIiwKICAgICAgICAgICAgICAgICAgICAgICAgICAgIHRhaWxQYWRkaW5ncyA9IDEwMDAsCiAgICAgICAgICAgICAgICAgICAgICAgICAgICBlbmFibGVUb2tlblRpbWVzdGFtcHMgPSBmYWxzZSwKICAgICAgICAgICAgICAgICAgICAgICAgICAgIGVuYWJsZVNlZ21lbnRUaW1lc3RhbXBzID0gZmFsc2UKICAgICAgICAgICAgICAgICAgICAgICAgKSwKICAgICAgICAgICAgICAgICAgICAgICAgdG9rZW5zID0gRmlsZShzaGFyZWQsICJ0aW55LXRva2Vucy50eHQiKS5hYnNvbHV0ZVBhdGgsCiAgICAgICAgICAgICAgICAgICAgICAgIG51bVRocmVhZHMgPSA0LAogICAgICAgICAgICAgICAgICAgICAgICBwcm92aWRlciA9ICJjcHUiLAogICAgICAgICAgICAgICAgICAgICAgICBkZWJ1ZyA9IGZhbHNlCiAgICAgICAgICAgICAgICAgICAgKQogICAgICAgICAgICAgICAgKQogICAgICAgICAgICApCiAgICAgICAgfSBjYXRjaCAoZTogVGhyb3dhYmxlKSB7CiAgICAgICAgICAgIHRocm93IFF1aWNrRXhjZXB0aW9uKCJUcmFuc2NyaWJpbmciLCAiVGhlIHNwZWVjaCByZWNvZ25pc2VyIGZhaWxlZCB0byBzdGFydDogJHtlLm1lc3NhZ2V9IiwgZSkKICAgICAgICB9CiAgICAgICAgdHJ5IHsKICAgICAgICAgICAgc2VnbWVudHMuZm9yRWFjaEluZGV4ZWQgeyBpZHgsIHNlZyAtPgogICAgICAgICAgICAgICAgb25TdGFnZSgiVHJhbnNjcmliaW5nIOKAlCBsaW5lICR7aWR4ICsgMX0gb2YgJHtzZWdtZW50cy5zaXplfeKApiIpCiAgICAgICAgICAgICAgICBjcnVtYigiVHJhbnNjcmliaW5nIGxpbmUgJHtpZHggKyAxfSBvZiAke3NlZ21lbnRzLnNpemV9IikKICAgICAgICAgICAgICAgIHZhbCBhID0gKHNlZy5zdGFydFNlYyAqIDE2MDAwKS50b0xvbmcoKS5jb2VyY2VJbigwLCBwY20ubW9ub1NhbXBsZXMpCiAgICAgICAgICAgICAgICB2YWwgYiA9IChzZWcuZW5kU2VjICogMTYwMDApLnRvTG9uZygpLmNvZXJjZUluKGEsIHBjbS5tb25vU2FtcGxlcykKICAgICAgICAgICAgICAgIGlmIChiIC0gYSA8IDE2MDApIHJldHVybkBmb3JFYWNoSW5kZXhlZAogICAgICAgICAgICAgICAgdmFsIHNsaWNlID0gTWVkaWFUb29scy5yZWFkTW9ub1JhbmdlKHBjbS5tb25vRmlsZSwgYSwgKGIgLSBhKS50b0ludCgpKQogICAgICAgICAgICAgICAgdHJ5IHsKICAgICAgICAgICAgICAgICAgICB2YWwgc3RyZWFtID0gcmVjb2duaXplci5jcmVhdGVTdHJlYW0oKQogICAgICAgICAgICAgICAgICAgIHRyeSB7CiAgICAgICAgICAgICAgICAgICAgICAgIHN0cmVhbS5hY2NlcHRXYXZlZm9ybShzbGljZSwgMTZfMDAwKQogICAgICAgICAgICAgICAgICAgICAgICByZWNvZ25pemVyLmRlY29kZShzdHJlYW0pCiAgICAgICAgICAgICAgICAgICAgICAgIHNlZy50ZXh0ID0gcmVjb2duaXplci5nZXRSZXN1bHQoc3RyZWFtKS50ZXh0LnRyaW0oKQogICAgICAgICAgICAgICAgICAgIH0gZmluYWxseSB7CiAgICAgICAgICAgICAgICAgICAgICAgIHN0cmVhbS5yZWxlYXNlKCkKICAgICAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICB9IGNhdGNoIChlOiBUaHJvd2FibGUpIHsKICAgICAgICAgICAgICAgICAgICB0aHJvdyBRdWlja0V4Y2VwdGlvbigiVHJhbnNjcmliaW5nIiwgIlJlY29nbml0aW9uIGZhaWxlZCBvbiBsaW5lICR7aWR4ICsgMX06ICR7ZS5tZXNzYWdlfSIsIGUpCiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgIH0KICAgICAgICB9IGZpbmFsbHkgewogICAgICAgICAgICB0cnkgeyByZWNvZ25pemVyLnJlbGVhc2UoKSB9IGNhdGNoIChlOiBFeGNlcHRpb24pIHt9CiAgICAgICAgfQogICAgfQoKICAgIHByaXZhdGUgZnVuIGNyZWF0ZVR0cyh2b2ljZURpcjogRmlsZSwgdm9pY2U6IFF1aWNrTW9kZWxzLlZvaWNlUGFjayk6IE9mZmxpbmVUdHMgewogICAgICAgIHJldHVybiBPZmZsaW5lVHRzKAogICAgICAgICAgICBjb250ZXh0LmFzc2V0cywKICAgICAgICAgICAgT2ZmbGluZVR0c0NvbmZpZygKICAgICAgICAgICAgICAgIG1vZGVsID0gT2ZmbGluZVR0c01vZGVsQ29uZmlnKAogICAgICAgICAgICAgICAgICAgIHZpdHMgPSBPZmZsaW5lVHRzVml0c01vZGVsQ29uZmlnKAogICAgICAgICAgICAgICAgICAgICAgICBtb2RlbCA9IEZpbGUodm9pY2VEaXIsIHZvaWNlLnZvaWNlTW9kZWwpLmFic29sdXRlUGF0aCwKICAgICAgICAgICAgICAgICAgICAgICAgbGV4aWNvbiA9ICIiLAogICAgICAgICAgICAgICAgICAgICAgICB0b2tlbnMgPSBGaWxlKHZvaWNlRGlyLCAidG9rZW5zLnR4dCIpLmFic29sdXRlUGF0aCwKICAgICAgICAgICAgICAgICAgICAgICAgZGF0YURpciA9IEZpbGUodm9pY2VEaXIsICJlc3BlYWstbmctZGF0YSIpLmFic29sdXRlUGF0aCwKICAgICAgICAgICAgICAgICAgICAgICAgZGljdERpciA9ICIiLAogICAgICAgICAgICAgICAgICAgICAgICBub2lzZVNjYWxlID0gMC42NjdmLAogICAgICAgICAgICAgICAgICAgICAgICBub2lzZVNjYWxlVyA9IDAuOGYsCiAgICAgICAgICAgICAgICAgICAgICAgIGxlbmd0aFNjYWxlID0gMS4wZgogICAgICAgICAgICAgICAgICAgICksCiAgICAgICAgICAgICAgICAgICAgbnVtVGhyZWFkcyA9IDIsCiAgICAgICAgICAgICAgICAgICAgcHJvdmlkZXIgPSAiY3B1IiwKICAgICAgICAgICAgICAgICAgICBkZWJ1ZyA9IGZhbHNlCiAgICAgICAgICAgICAgICApLAogICAgICAgICAgICAgICAgcnVsZUZzdHMgPSAiIiwKICAgICAgICAgICAgICAgIHJ1bGVGYXJzID0gIiIsCiAgICAgICAgICAgICAgICBtYXhOdW1TZW50ZW5jZXMgPSAxCiAgICAgICAgICAgICkKICAgICAgICApCiAgICB9CgogICAgLyoqIEdlbmVyYXRlIHRoZSB2b2ljZSBmb3Igb25lIGxpbmUgKGxvbmcgbGluZXMgYXJlIHNwbGl0IG9uIHNlbnRlbmNlIGVuZHMpLiAqLwogICAgcHJpdmF0ZSBmdW4gc3ludGhlc2l6ZSh0dHM6IE9mZmxpbmVUdHMsIHRleHQ6IFN0cmluZywgdGFyZ2V0U3I6IEludCk6IEZsb2F0QXJyYXkgewogICAgICAgIHZhbCBjaHVua3MgPSBzcGxpdEZvclR0cyh0ZXh0KQogICAgICAgIHZhbCB0dHNTciA9IHR0cy5zYW1wbGVSYXRlKCkKICAgICAgICB2YWwgcGFydHMgPSBBcnJheUxpc3Q8RmxvYXRBcnJheT4oKQogICAgICAgIGZvciAoYyBpbiBjaHVua3MpIHsKICAgICAgICAgICAgdmFsIGF1ZGlvID0gdHRzLmdlbmVyYXRlKGMsIDAsIDEuMGYpCiAgICAgICAgICAgIGlmIChhdWRpby5zYW1wbGVzLmlzTm90RW1wdHkoKSkgcGFydHMuYWRkKGF1ZGlvLnNhbXBsZXMpCiAgICAgICAgfQogICAgICAgIGlmIChwYXJ0cy5pc0VtcHR5KCkpIHJldHVybiBGbG9hdEFycmF5KDApCiAgICAgICAgdmFsIGdhcCA9IEZsb2F0QXJyYXkodHRzU3IgLyA4KQogICAgICAgIHZhciB0b3RhbCA9IDAKICAgICAgICBmb3IgKHAgaW4gcGFydHMpIHRvdGFsICs9IHAuc2l6ZQogICAgICAgIHRvdGFsICs9IGdhcC5zaXplICogKHBhcnRzLnNpemUgLSAxKQogICAgICAgIHZhbCBqb2luZWQgPSBGbG9hdEFycmF5KHRvdGFsKQogICAgICAgIHZhciBwb3MgPSAwCiAgICAgICAgcGFydHMuZm9yRWFjaEluZGV4ZWQgeyBpLCBwIC0+CiAgICAgICAgICAgIGlmIChpID4gMCkgeyBnYXAuY29weUludG8oam9pbmVkLCBwb3MpOyBwb3MgKz0gZ2FwLnNpemUgfQogICAgICAgICAgICBwLmNvcHlJbnRvKGpvaW5lZCwgcG9zKTsgcG9zICs9IHAuc2l6ZQogICAgICAgIH0KICAgICAgICByZXR1cm4gTWVkaWFUb29scy5yZXNhbXBsZU1vbm8oam9pbmVkLCB0dHNTciwgdGFyZ2V0U3IpCiAgICB9CgogICAgcHJpdmF0ZSBmdW4gc3BsaXRGb3JUdHModGV4dDogU3RyaW5nKTogTGlzdDxTdHJpbmc+IHsKICAgICAgICBpZiAodGV4dC5sZW5ndGggPD0gMjQwKSByZXR1cm4gbGlzdE9mKHRleHQpCiAgICAgICAgdmFsIG91dCA9IEFycmF5TGlzdDxTdHJpbmc+KCkKICAgICAgICB2YXIgY3VycmVudCA9IFN0cmluZ0J1aWxkZXIoKQogICAgICAgIGZvciAocGFydCBpbiB0ZXh0LnNwbGl0KFJlZ2V4KCIoPzw9Wy4hP+KApl0pXFxzKyIpKSkgewogICAgICAgICAgICBpZiAoY3VycmVudC5sZW5ndGggKyBwYXJ0Lmxlbmd0aCA+IDI0MCAmJiBjdXJyZW50LmlzTm90RW1wdHkoKSkgewogICAgICAgICAgICAgICAgb3V0LmFkZChjdXJyZW50LnRvU3RyaW5nKCkpOyBjdXJyZW50ID0gU3RyaW5nQnVpbGRlcigpCiAgICAgICAgICAgIH0KICAgICAgICAgICAgaWYgKGN1cnJlbnQuaXNOb3RFbXB0eSgpKSBjdXJyZW50LmFwcGVuZCgnICcpCiAgICAgICAgICAgIGN1cnJlbnQuYXBwZW5kKHBhcnQpCiAgICAgICAgfQogICAgICAgIGlmIChjdXJyZW50LmlzTm90RW1wdHkoKSkgb3V0LmFkZChjdXJyZW50LnRvU3RyaW5nKCkpCiAgICAgICAgcmV0dXJuIG91dC5pZkVtcHR5IHsgbGlzdE9mKHRleHQpIH0KICAgIH0KCiAgICAvKioKICAgICAqIEZpdCB0aGUgdm9pY2UgaW50byB0aGUgc2VnbWVudCdzIHNsb3QgYW5kIGFwcGx5IGl0IHRvIHRoZSBtaXhlZAogICAgICogZmlsZSBpbiBwbGFjZSwgYmxvY2sgYnkgYmxvY2s6IGZvciB0aGUgYWZmZWN0ZWQgZnJhbWUgcmFuZ2UsCiAgICAgKiAgIG5ldyA9IG9yaWcgKiBkdWNrRW52ZWxvcGUgKyAob2xkTWl4ZWQgLSBvcmlnKSArIHZvaWNlCiAgICAgKiB3aGljaCBpcyB0aGUgdjAuMi4wIG1peCBtYXRoIChvcmlnaW5hbCBkdWNrZWQgdG8gMC4xMiB1bmRlciB0aGUKICAgICAqIHZvaWNlLCBlYXJsaWVyIHZvaWNlcyB1bnRvdWNoZWQpIGFwcGxpZWQgcGVyIHNlZ21lbnQuCiAgICAgKi8KICAgIHByaXZhdGUgZnVuIHBsYWNlVm9pY2UoCiAgICAgICAgbWl4UmFmOiBSYW5kb21BY2Nlc3NGaWxlLCBvcmlnUmFmOiBSYW5kb21BY2Nlc3NGaWxlLAogICAgICAgIGNoYW5uZWxzOiBJbnQsIHNyOiBJbnQsCiAgICAgICAgc2VnOiBTZWdtZW50LCB2b2ljZUluOiBGbG9hdEFycmF5LCBhbGw6IExpc3Q8U2VnbWVudD4sIHRvdGFsRnJhbWVzOiBMb25nCiAgICApIHsKICAgICAgICBpZiAodm9pY2VJbi5pc0VtcHR5KCkpIHJldHVybgogICAgICAgIHZhbCBzdGFydEZyYW1lID0gKHNlZy5zdGFydFNlYyAqIHNyKS50b0xvbmcoKQogICAgICAgIHZhbCBzbG90RnJhbWVzID0gKChzZWcuZW5kU2VjIC0gc2VnLnN0YXJ0U2VjKSAqIHNyKS50b0xvbmcoKQogICAgICAgIHZhbCBuZXh0U3RhcnQgPSBhbGwuZmlyc3RPck51bGwgeyBpdC5zdGFydFNlYyA+IHNlZy5zdGFydFNlYyB9Py5zdGFydFNlYyA/OiAoc2VnLmVuZFNlYyArIDEuMCkKICAgICAgICB2YWwgYWxsb3dhbmNlRW5kID0gbWluKG5leHRTdGFydCAtIDAuMDUsIHNlZy5lbmRTZWMgKyAwLjQgKiAoc2VnLmVuZFNlYyAtIHNlZy5zdGFydFNlYykpCiAgICAgICAgdmFsIGFsbG93ZWRGcmFtZXMgPSBtYXhPZihzbG90RnJhbWVzLCAoKGFsbG93YW5jZUVuZCAtIHNlZy5zdGFydFNlYykgKiBzcikudG9Mb25nKCkpCiAgICAgICAgdmFyIHZvaWNlID0gdm9pY2VJbgogICAgICAgIHZhbCByYXRlID0gdm9pY2Uuc2l6ZS50b0RvdWJsZSgpIC8gbWF4T2YoMUwsIGFsbG93ZWRGcmFtZXMpCiAgICAgICAgaWYgKHJhdGUgPiAxLjAyIHx8IHJhdGUgPCAwLjg1KSB7CiAgICAgICAgICAgIHZvaWNlID0gTWVkaWFUb29scy53c29sYSh2b2ljZSwgcmF0ZS5jb2VyY2VJbigwLjgwLCAxLjM1KSwgc3IpCiAgICAgICAgfQogICAgICAgIGlmICh2b2ljZS5zaXplID4gYWxsb3dlZEZyYW1lcykgewogICAgICAgICAgICB2b2ljZSA9IHZvaWNlLmNvcHlPZihhbGxvd2VkRnJhbWVzLnRvSW50KCkpCiAgICAgICAgICAgIHZhbCBmYWRlID0gbWluKHZvaWNlLnNpemUsICgwLjAzICogc3IpLnRvSW50KCkpCiAgICAgICAgICAgIGZvciAoaSBpbiAwIHVudGlsIGZhZGUpIHsKICAgICAgICAgICAgICAgIHZvaWNlW3ZvaWNlLnNpemUgLSAxIC0gaV0gKj0gaS50b0Zsb2F0KCkgLyBmYWRlCiAgICAgICAgICAgIH0KICAgICAgICB9CiAgICAgICAgdmFsIHJhbXAgPSAoMC4wMiAqIHNyKS50b0xvbmcoKQogICAgICAgIHZhbCByYW5nZVN0YXJ0ID0gbWF4T2YoMEwsIHN0YXJ0RnJhbWUgLSByYW1wKQogICAgICAgIHZhbCByYW5nZUVuZCA9IG1pbih0b3RhbEZyYW1lcywgc3RhcnRGcmFtZSArIHZvaWNlLnNpemUgKyByYW1wKQogICAgICAgIHZhciBmcmFtZSA9IHJhbmdlU3RhcnQKICAgICAgICB2YWwgYmxvY2tGcmFtZXMgPSA4MTkyCiAgICAgICAgd2hpbGUgKGZyYW1lIDwgcmFuZ2VFbmQpIHsKICAgICAgICAgICAgdmFsIG4gPSBtaW4oYmxvY2tGcmFtZXMudG9Mb25nKCksIHJhbmdlRW5kIC0gZnJhbWUpLnRvSW50KCkKICAgICAgICAgICAgdmFsIG9yaWcgPSBNZWRpYVRvb2xzLnJlYWRCbG9jayhvcmlnUmFmLCBmcmFtZSwgbiwgY2hhbm5lbHMpCiAgICAgICAgICAgIHZhbCBtaXhlZCA9IE1lZGlhVG9vbHMucmVhZEJsb2NrKG1peFJhZiwgZnJhbWUsIG4sIGNoYW5uZWxzKQogICAgICAgICAgICBmb3IgKGYgaW4gMCB1bnRpbCBuKSB7CiAgICAgICAgICAgICAgICB2YWwgZ0ZyYW1lID0gZnJhbWUgKyBmCiAgICAgICAgICAgICAgICB2YWwgZyA9IHdoZW4gewogICAgICAgICAgICAgICAgICAgIGdGcmFtZSA8IHN0YXJ0RnJhbWUgLT4gMWYgLSAwLjg4ZiAqIChnRnJhbWUgLSAoc3RhcnRGcmFtZSAtIHJhbXApKS50b0Zsb2F0KCkgLyByYW1wCiAgICAgICAgICAgICAgICAgICAgZ0ZyYW1lID49IHN0YXJ0RnJhbWUgKyB2b2ljZS5zaXplIC0+IDAuMTJmICsgMC44OGYgKiAoZ0ZyYW1lIC0gKHN0YXJ0RnJhbWUgKyB2b2ljZS5zaXplKSkudG9GbG9hdCgpIC8gcmFtcAogICAgICAgICAgICAgICAgICAgIGVsc2UgLT4gMC4xMmYKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgICAgIHZhbCB2SWR4ID0gZ0ZyYW1lIC0gc3RhcnRGcmFtZQogICAgICAgICAgICAgICAgdmFsIHYgPSBpZiAodklkeCA+PSAwICYmIHZJZHggPCB2b2ljZS5zaXplKSB2b2ljZVt2SWR4LnRvSW50KCldIGVsc2UgMGYKICAgICAgICAgICAgICAgIHZhbCBiYXNlID0gZiAqIGNoYW5uZWxzCiAgICAgICAgICAgICAgICBmb3IgKGMgaW4gMCB1bnRpbCBjaGFubmVscykgewogICAgICAgICAgICAgICAgICAgIHZhbCBvID0gb3JpZ1tiYXNlICsgY10KICAgICAgICAgICAgICAgICAgICBtaXhlZFtiYXNlICsgY10gPSBvICogZyArIChtaXhlZFtiYXNlICsgY10gLSBvKSArIHYKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQogICAgICAgICAgICBNZWRpYVRvb2xzLndyaXRlQmxvY2sobWl4UmFmLCBmcmFtZSwgbWl4ZWQsIGNoYW5uZWxzKQogICAgICAgICAgICBmcmFtZSArPSBuCiAgICAgICAgfQogICAgfQoKICAgIC8qKiBUd28tcGFzcyBwZWFrIG5vcm1hbGlzYXRpb24gb3ZlciB0aGUgbWl4ZWQgZmlsZSAoYmxvY2std2lzZSkuICovCiAgICBwcml2YXRlIGZ1biBub3JtYWxpemVQZWFrKG1peGVkRmlsZTogRmlsZSwgY2hhbm5lbHM6IEludCwgdG90YWxGcmFtZXM6IExvbmcpIHsKICAgICAgICB2YXIgcGVhayA9IDBmCiAgICAgICAgUmFuZG9tQWNjZXNzRmlsZShtaXhlZEZpbGUsICJyIikudXNlIHsgcmFmIC0+CiAgICAgICAgICAgIHZhciBmcmFtZSA9IDBMCiAgICAgICAgICAgIHZhbCBibG9ja0ZyYW1lcyA9IDE2Mzg0CiAgICAgICAgICAgIHdoaWxlIChmcmFtZSA8IHRvdGFsRnJhbWVzKSB7CiAgICAgICAgICAgICAgICB2YWwgbiA9IG1pbihibG9ja0ZyYW1lcy50b0xvbmcoKSwgdG90YWxGcmFtZXMgLSBmcmFtZSkudG9JbnQoKQogICAgICAgICAgICAgICAgdmFsIGRhdGEgPSBNZWRpYVRvb2xzLnJlYWRCbG9jayhyYWYsIGZyYW1lLCBuLCBjaGFubmVscykKICAgICAgICAgICAgICAgIGZvciAodiBpbiBkYXRhKSB7IHZhbCBhID0ga290bGluLm1hdGguYWJzKHYpOyBpZiAoYSA+IHBlYWspIHBlYWsgPSBhIH0KICAgICAgICAgICAgICAgIGZyYW1lICs9IG4KICAgICAgICAgICAgfQogICAgICAgIH0KICAgICAgICBpZiAocGVhayA+IDAuOThmKSB7CiAgICAgICAgICAgIHZhbCBzY2FsZSA9IDAuOThmIC8gcGVhawogICAgICAgICAgICBSYW5kb21BY2Nlc3NGaWxlKG1peGVkRmlsZSwgInJ3IikudXNlIHsgcmFmIC0+CiAgICAgICAgICAgICAgICB2YXIgZnJhbWUgPSAwTAogICAgICAgICAgICAgICAgdmFsIGJsb2NrRnJhbWVzID0gMTYzODQKICAgICAgICAgICAgICAgIHdoaWxlIChmcmFtZSA8IHRvdGFsRnJhbWVzKSB7CiAgICAgICAgICAgICAgICAgICAgdmFsIG4gPSBtaW4oYmxvY2tGcmFtZXMudG9Mb25nKCksIHRvdGFsRnJhbWVzIC0gZnJhbWUpLnRvSW50KCkKICAgICAgICAgICAgICAgICAgICB2YWwgZGF0YSA9IE1lZGlhVG9vbHMucmVhZEJsb2NrKHJhZiwgZnJhbWUsIG4sIGNoYW5uZWxzKQogICAgICAgICAgICAgICAgICAgIGZvciAoaSBpbiBkYXRhLmluZGljZXMpIGRhdGFbaV0gKj0gc2NhbGUKICAgICAgICAgICAgICAgICAgICBNZWRpYVRvb2xzLndyaXRlQmxvY2socmFmLCBmcmFtZSwgZGF0YSwgY2hhbm5lbHMpCiAgICAgICAgICAgICAgICAgICAgZnJhbWUgKz0gbgogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CiAgICAgICAgfQogICAgfQoKICAgIGNvbXBhbmlvbiBvYmplY3QgewogICAgICAgIGNvbnN0IHZhbCBNQVhfU0VDT05EUyA9IDE1MC4wCiAgICB9Cn0K
+package com.nouman.dubvault.quick
+
+import android.content.Context
+import android.net.Uri
+import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
+import java.io.File
+import java.io.RandomAccessFile
+import kotlin.math.min
+
+/**
+ * The Quick Mode pipeline — a whole dub on the phone, no PC:
+ *
+ *   video -> stream-decode audio TO DISK -> Silero VAD finds the speech
+ *         -> Whisper-tiny transcribes each speech segment (source lang)
+ *         -> Opus-MT translates it on-device
+ *         -> Piper speaks it in the target language's own voice
+ *         -> WSOLA fits each line into its original time slot
+ *         -> mix on disk: original audio ducked to ~12% under each
+ *            dubbed line (music/SFX stay audible; they are NOT
+ *            separated on-device — the UI says exactly this)
+ *         -> mux with the untouched video track
+ *
+ * Phase 10 hardening (the v0.2.0 crash): everything is disk-backed and
+ * block-processed, every stage is wrapped so a failure comes back as a
+ * [QuickException] carrying the STAGE NAME + the underlying reason, and
+ * a breadcrumb ([crumb]) is written before each stage so that even a
+ * native-level death leaves "it stopped at stage X" evidence behind
+ * for the next launch. Blocking; run on a worker thread.
+ */
+class QuickDub(private val context: Context) {
+
+    class QuickException(val stage: String, message: String, cause: Throwable? = null) :
+        Exception("$stage: $message", cause)
+
+    private data class Segment(val startSec: Double, val endSec: Double, var text: String = "")
+
+    fun run(
+        videoUri: Uri,
+        pair: QuickModels.PairPack,
+        workDir: File,
+        onStage: (String) -> Unit,
+        onProgress: (Int) -> Unit,
+        crumb: (String) -> Unit = {}
+    ): File {
+        val root = QuickModels.root(context)
+        if (!QuickModels.ready(context, pair)) {
+            throw QuickException("Models", "Models for ${pair.label} are not downloaded yet.")
+        }
+        workDir.mkdirs()
+
+        // ---- Stage: probe (duration BEFORE any decoding) ----
+        stage("Reading the video", onStage, crumb)
+        val info = try {
+            MediaTools.probe(context, videoUri)
+        } catch (e: Throwable) {
+            throw QuickException("Reading the video", "Could not read that file: ${e.message}", e)
+        }
+        if (!info.hasVideo) throw QuickException("Reading the video", "That file has no video track.")
+        if (!info.hasAudio) throw QuickException("Reading the video", "That video has no audio track to dub.")
+        if (info.durationSec > MAX_SECONDS) throw QuickException(
+            "Reading the video",
+            "Quick Mode dubs clips up to ${MAX_SECONDS.toInt()} seconds on the phone — " +
+                "this one is ${info.durationSec.toInt()}s. Longer videos belong to Forge Link (PC).")
+
+        // ---- Stage: decode (streaming, capped, disk-backed) ----
+        stage("Extracting the audio", onStage, crumb)
+        val pcm = try {
+            MediaTools.decodeToFiles(context, videoUri, workDir, MAX_SECONDS) { sec ->
+                onProgress((sec / MAX_SECONDS * 8).toInt().coerceIn(0, 8))
+            }
+        } catch (e: MediaTools.MediaException) {
+            throw QuickException("Extracting the audio", e.message ?: "decode failed", e)
+        } catch (e: OutOfMemoryError) {
+            throw QuickException("Extracting the audio",
+                "The phone ran out of memory decoding this file. Try a shorter or smaller clip.", e)
+        } catch (e: Throwable) {
+            throw QuickException("Extracting the audio", "Decoder failed: ${e.message}", e)
+        }
+        onProgress(10)
+
+        // ---- Stage: VAD ----
+        val segments = detectSpeech(root, pcm, onStage, crumb)
+        if (segments.isEmpty()) throw QuickException("Listening for speech", "No speech was detected in this video.")
+        onProgress(20)
+
+        // ---- Stage: ASR ----
+        transcribe(root, pcm, segments, pair.src, onStage, crumb)
+        val spoken = segments.filter { it.text.isNotBlank() }
+        if (spoken.isEmpty()) throw QuickException("Transcribing", "Speech was detected but nothing could be transcribed.")
+        onProgress(40)
+
+        // ---- Stages: translate + speak + mix (per segment, on disk) ----
+        stage("Preparing the mix", onStage, crumb)
+        val mixedFile = File(workDir, "mixed.pcm")
+        try {
+            MediaTools.copyFileStreaming(pcm.origFile, mixedFile)
+        } catch (e: Throwable) {
+            throw QuickException("Preparing the mix", "Could not stage the audio for mixing: ${e.message}", e)
+        }
+
+        val mtDir = File(root, pair.mtDir)
+        val translator = try {
+            crumb("Translating (loading Opus-MT)")
+            MarianTranslator(mtDir, SpTokenizer(File(mtDir, "tokenizer.json")))
+        } catch (e: Throwable) {
+            throw QuickException("Translating",
+                "The on-device translation engine failed to start: ${e.message}", e)
+        }
+        val tts = try {
+            crumb("Speaking (loading Piper voice)")
+            createTts(File(root, pair.voice.voiceDir), pair.voice)
+        } catch (e: Throwable) {
+            try { translator.close() } catch (e2: Exception) {}
+            throw QuickException("Speaking", "The on-device voice failed to start: ${e.message}", e)
+        }
+        try {
+            val sr = pcm.sampleRate
+            val ch = pcm.channels
+            val total = spoken.size
+            var doneCount = 0
+            RandomAccessFile(mixedFile, "rw").use { mixRaf ->
+                RandomAccessFile(pcm.origFile, "r").use { origRaf ->
+                    for (seg in spoken) {
+                        stage("Translating to ${pair.voice.displayName}", onStage, crumb)
+                        val translated = try {
+                            translator.translate(seg.text)
+                        } catch (e: Throwable) {
+                            throw QuickException("Translating",
+                                "Translation failed on line ${doneCount + 1}: ${e.message}", e)
+                        }
+                        if (translated.isBlank()) { doneCount++; continue }
+                        stage("Speaking ${pair.voice.displayName} — line ${doneCount + 1} of $total", onStage, crumb)
+                        val voice = try {
+                            synthesize(tts, translated, sr)
+                        } catch (e: Throwable) {
+                            throw QuickException("Speaking",
+                                "The voice engine failed on line ${doneCount + 1}: ${e.message}", e)
+                        }
+                        try {
+                            placeVoice(mixRaf, origRaf, ch, sr, seg, voice, spoken, pcm.frames)
+                        } catch (e: Throwable) {
+                            throw QuickException("Mixing", "Failed placing line ${doneCount + 1}: ${e.message}", e)
+                        }
+                        doneCount++
+                        onProgress(40 + (50.0 * doneCount / total).toInt())
+                    }
+                }
+            }
+            normalizePeak(mixedFile, ch, pcm.frames)
+        } finally {
+            try { translator.close() } catch (e: Exception) {}
+            try { tts.release() } catch (e: Exception) {}
+        }
+
+        // ---- Stage: mux ----
+        stage("Building the finished video", onStage, crumb)
+        val outFile = File(context.cacheDir, "quickdub_${pair.code}_${System.currentTimeMillis()}.mp4")
+        try {
+            MediaTools.muxFromFile(context, videoUri, mixedFile, pcm.sampleRate, pcm.channels, pcm.frames, outFile)
+        } catch (e: Throwable) {
+            throw QuickException("Building the finished video", "Muxing failed: ${e.message}", e)
+        }
+        onProgress(100)
+        onStage("Done")
+        return outFile
+    }
+
+    private fun stage(name: String, onStage: (String) -> Unit, crumb: (String) -> Unit) {
+        crumb(name)
+        onStage("$name…")
+    }
+
+    // ------------------------------------------------------------------
+
+    private fun detectSpeech(root: File, pcm: MediaTools.PcmFiles, onStage: (String) -> Unit, crumb: (String) -> Unit): List<Segment> {
+        stage("Listening for speech", onStage, crumb)
+        val vad = try {
+            Vad(
+                context.assets,
+                VadModelConfig(
+                    sileroVadModelConfig = SileroVadModelConfig(
+                        model = File(root, "shared/silero_vad_v5.onnx").absolutePath,
+                        threshold = 0.5f,
+                        minSilenceDuration = 0.5f,
+                        minSpeechDuration = 0.25f,
+                        windowSize = 512,
+                        maxSpeechDuration = 20f
+                    ),
+                    sampleRate = 16_000,
+                    numThreads = 2,
+                    provider = "cpu",
+                    debug = false
+                )
+            )
+        } catch (e: Throwable) {
+            throw QuickException("Listening for speech", "The speech detector failed to start: ${e.message}", e)
+        }
+        val raw = ArrayList<Segment>()
+        try {
+            // Stream the mono file in 10 s blocks; feed 512-sample windows.
+            val blockSamples = 160_000
+            val totalMono = pcm.monoSamples
+            var blockStart = 0L
+            val window = 512
+            while (blockStart < totalMono) {
+                val count = min(blockSamples.toLong(), totalMono - blockStart).toInt()
+                val block = MediaTools.readMonoRange(pcm.monoFile, blockStart, count)
+                var i = 0
+                while (i < block.size) {
+                    val n = min(window, block.size - i)
+                    val chunk = FloatArray(window)
+                    block.copyInto(chunk, 0, i, i + n)
+                    vad.acceptWaveform(chunk)
+                    while (!vad.empty()) {
+                        val seg = vad.front()
+                        raw.add(Segment(seg.start / 16000.0, (seg.start + seg.samples.size) / 16000.0))
+                        vad.pop()
+                    }
+                    i += n
+                }
+                blockStart += count
+            }
+            vad.flush()
+            while (!vad.empty()) {
+                val seg = vad.front()
+                raw.add(Segment(seg.start / 16000.0, (seg.start + seg.samples.size) / 16000.0))
+                vad.pop()
+            }
+        } catch (e: Throwable) {
+            throw QuickException("Listening for speech", "The speech detector failed: ${e.message}", e)
+        } finally {
+            try { vad.release() } catch (e: Exception) {}
+        }
+        val merged = ArrayList<Segment>()
+        for (s in raw.sortedBy { it.startSec }) {
+            val last = merged.lastOrNull()
+            if (last != null && s.startSec - last.endSec < 0.35) {
+                merged[merged.lastIndex] = Segment(last.startSec, maxOf(last.endSec, s.endSec))
+            } else merged.add(s)
+        }
+        val out = ArrayList<Segment>()
+        for (s in merged) {
+            var start = s.startSec
+            while (s.endSec - start > 14.0) {
+                out.add(Segment(start, start + 14.0))
+                start += 14.0
+            }
+            if (s.endSec - start >= 0.3) out.add(Segment(start, s.endSec))
+        }
+        return out
+    }
+
+    private fun transcribe(root: File, pcm: MediaTools.PcmFiles, segments: List<Segment>, srcLang: String, onStage: (String) -> Unit, crumb: (String) -> Unit) {
+        stage("Transcribing", onStage, crumb)
+        val shared = File(root, "shared")
+        val recognizer = try {
+            OfflineRecognizer(
+                context.assets,
+                OfflineRecognizerConfig(
+                    featConfig = FeatureConfig(sampleRate = 16_000, featureDim = 80, dither = 0f),
+                    modelConfig = OfflineModelConfig(
+                        whisper = OfflineWhisperModelConfig(
+                            encoder = File(shared, "tiny-encoder.int8.onnx").absolutePath,
+                            decoder = File(shared, "tiny-decoder.int8.onnx").absolutePath,
+                            language = srcLang,
+                            task = "transcribe",
+                            tailPaddings = 1000,
+                            enableTokenTimestamps = false,
+                            enableSegmentTimestamps = false
+                        ),
+                        tokens = File(shared, "tiny-tokens.txt").absolutePath,
+                        numThreads = 4,
+                        provider = "cpu",
+                        debug = false
+                    )
+                )
+            )
+        } catch (e: Throwable) {
+            throw QuickException("Transcribing", "The speech recogniser failed to start: ${e.message}", e)
+        }
+        try {
+            segments.forEachIndexed { idx, seg ->
+                onStage("Transcribing — line ${idx + 1} of ${segments.size}…")
+                crumb("Transcribing line ${idx + 1} of ${segments.size}")
+                val a = (seg.startSec * 16000).toLong().coerceIn(0, pcm.monoSamples)
+                val b = (seg.endSec * 16000).toLong().coerceIn(a, pcm.monoSamples)
+                if (b - a < 1600) return@forEachIndexed
+                val slice = MediaTools.readMonoRange(pcm.monoFile, a, (b - a).toInt())
+                try {
+                    val stream = recognizer.createStream()
+                    try {
+                        stream.acceptWaveform(slice, 16_000)
+                        recognizer.decode(stream)
+                        seg.text = recognizer.getResult(stream).text.trim()
+                    } finally {
+                        stream.release()
+                    }
+                } catch (e: Throwable) {
+                    throw QuickException("Transcribing", "Recognition failed on line ${idx + 1}: ${e.message}", e)
+                }
+            }
+        } finally {
+            try { recognizer.release() } catch (e: Exception) {}
+        }
+    }
+
+    private fun createTts(voiceDir: File, voice: QuickModels.VoicePack): OfflineTts {
+        return OfflineTts(
+            context.assets,
+            OfflineTtsConfig(
+                model = OfflineTtsModelConfig(
+                    vits = OfflineTtsVitsModelConfig(
+                        model = File(voiceDir, voice.voiceModel).absolutePath,
+                        lexicon = "",
+                        tokens = File(voiceDir, "tokens.txt").absolutePath,
+                        dataDir = File(voiceDir, "espeak-ng-data").absolutePath,
+                        dictDir = "",
+                        noiseScale = 0.667f,
+                        noiseScaleW = 0.8f,
+                        lengthScale = 1.0f
+                    ),
+                    numThreads = 2,
+                    provider = "cpu",
+                    debug = false
+                ),
+                ruleFsts = "",
+                ruleFars = "",
+                maxNumSentences = 1
+            )
+        )
+    }
+
+    /** Generate the voice for one line (long lines are split on sentence ends). */
+    private fun synthesize(tts: OfflineTts, text: String, targetSr: Int): FloatArray {
+        val chunks = splitForTts(text)
+        val ttsSr = tts.sampleRate()
+        val parts = ArrayList<FloatArray>()
+        for (c in chunks) {
+            val audio = tts.generate(c, 0, 1.0f)
+            if (audio.samples.isNotEmpty()) parts.add(audio.samples)
+        }
+        if (parts.isEmpty()) return FloatArray(0)
+        val gap = FloatArray(ttsSr / 8)
+        var total = 0
+        for (p in parts) total += p.size
+        total += gap.size * (parts.size - 1)
+        val joined = FloatArray(total)
+        var pos = 0
+        parts.forEachIndexed { i, p ->
+            if (i > 0) { gap.copyInto(joined, pos); pos += gap.size }
+            p.copyInto(joined, pos); pos += p.size
+        }
+        return MediaTools.resampleMono(joined, ttsSr, targetSr)
+    }
+
+    private fun splitForTts(text: String): List<String> {
+        if (text.length <= 240) return listOf(text)
+        val out = ArrayList<String>()
+        var current = StringBuilder()
+        for (part in text.split(Regex("(?<=[.!?…])\\s+"))) {
+            if (current.length + part.length > 240 && current.isNotEmpty()) {
+                out.add(current.toString()); current = StringBuilder()
+            }
+            if (current.isNotEmpty()) current.append(' ')
+            current.append(part)
+        }
+        if (current.isNotEmpty()) out.add(current.toString())
+        return out.ifEmpty { listOf(text) }
+    }
+
+    /**
+     * Fit the voice into the segment's slot and apply it to the mixed
+     * file in place, block by block: for the affected frame range,
+     *   new = orig * duckEnvelope + (oldMixed - orig) + voice
+     * which is the v0.2.0 mix math (original ducked to 0.12 under the
+     * voice, earlier voices untouched) applied per segment.
+     */
+    private fun placeVoice(
+        mixRaf: RandomAccessFile, origRaf: RandomAccessFile,
+        channels: Int, sr: Int,
+        seg: Segment, voiceIn: FloatArray, all: List<Segment>, totalFrames: Long
+    ) {
+        if (voiceIn.isEmpty()) return
+        val startFrame = (seg.startSec * sr).toLong()
+        val slotFrames = ((seg.endSec - seg.startSec) * sr).toLong()
+        val nextStart = all.firstOrNull { it.startSec > seg.startSec }?.startSec ?: (seg.endSec + 1.0)
+        val allowanceEnd = min(nextStart - 0.05, seg.endSec + 0.4 * (seg.endSec - seg.startSec))
+        val allowedFrames = maxOf(slotFrames, ((allowanceEnd - seg.startSec) * sr).toLong())
+        var voice = voiceIn
+        val rate = voice.size.toDouble() / maxOf(1L, allowedFrames)
+        if (rate > 1.02 || rate < 0.85) {
+            voice = MediaTools.wsola(voice, rate.coerceIn(0.80, 1.35), sr)
+        }
+        if (voice.size > allowedFrames) {
+            voice = voice.copyOf(allowedFrames.toInt())
+            val fade = min(voice.size, (0.03 * sr).toInt())
+            for (i in 0 until fade) {
+                voice[voice.size - 1 - i] *= i.toFloat() / fade
+            }
+        }
+        val ramp = (0.02 * sr).toLong()
+        val rangeStart = maxOf(0L, startFrame - ramp)
+        val rangeEnd = min(totalFrames, startFrame + voice.size + ramp)
+        var frame = rangeStart
+        val blockFrames = 8192
+        while (frame < rangeEnd) {
+            val n = min(blockFrames.toLong(), rangeEnd - frame).toInt()
+            val orig = MediaTools.readBlock(origRaf, frame, n, channels)
+            val mixed = MediaTools.readBlock(mixRaf, frame, n, channels)
+            for (f in 0 until n) {
+                val gFrame = frame + f
+                val g = when {
+                    gFrame < startFrame -> 1f - 0.88f * (gFrame - (startFrame - ramp)).toFloat() / ramp
+                    gFrame >= startFrame + voice.size -> 0.12f + 0.88f * (gFrame - (startFrame + voice.size)).toFloat() / ramp
+                    else -> 0.12f
+                }
+                val vIdx = gFrame - startFrame
+                val v = if (vIdx >= 0 && vIdx < voice.size) voice[vIdx.toInt()] else 0f
+                val base = f * channels
+                for (c in 0 until channels) {
+                    val o = orig[base + c]
+                    mixed[base + c] = o * g + (mixed[base + c] - o) + v
+                }
+            }
+            MediaTools.writeBlock(mixRaf, frame, mixed, channels)
+            frame += n
+        }
+    }
+
+    /** Two-pass peak normalisation over the mixed file (block-wise). */
+    private fun normalizePeak(mixedFile: File, channels: Int, totalFrames: Long) {
+        var peak = 0f
+        RandomAccessFile(mixedFile, "r").use { raf ->
+            var frame = 0L
+            val blockFrames = 16384
+            while (frame < totalFrames) {
+                val n = min(blockFrames.toLong(), totalFrames - frame).toInt()
+                val data = MediaTools.readBlock(raf, frame, n, channels)
+                for (v in data) { val a = kotlin.math.abs(v); if (a > peak) peak = a }
+                frame += n
+            }
+        }
+        if (peak > 0.98f) {
+            val scale = 0.98f / peak
+            RandomAccessFile(mixedFile, "rw").use { raf ->
+                var frame = 0L
+                val blockFrames = 16384
+                while (frame < totalFrames) {
+                    val n = min(blockFrames.toLong(), totalFrames - frame).toInt()
+                    val data = MediaTools.readBlock(raf, frame, n, channels)
+                    for (i in data.indices) data[i] *= scale
+                    MediaTools.writeBlock(raf, frame, data, channels)
+                    frame += n
+                }
+            }
+        }
+    }
+
+    companion object {
+        const val MAX_SECONDS = 150.0
+    }
+}
