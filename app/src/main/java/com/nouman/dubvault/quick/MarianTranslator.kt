@@ -66,8 +66,8 @@ class MarianTranslator(modelDir: File, private val tokenizer: SpTokenizer) : Aut
             keepAlive.add(inputIds); keepAlive.add(attnMask)
 
             val encOut = encoder.run(mapOf("input_ids" to inputIds, "attention_mask" to attnMask))
-            val hidden = encOut.get("encoder_hidden_states").orElse(null)
-                ?: encOut.get(0)
+            val hidden = (encOut.get("encoder_hidden_states").orElse(null)
+                ?: encOut.get(0)) as OnnxTensor
             keepAlive.add(hidden)
 
             // ---- step 1: plain decoder, produces the full present.* cache
@@ -80,14 +80,14 @@ class MarianTranslator(modelDir: File, private val tokenizer: SpTokenizer) : Aut
                     "encoder_attention_mask" to attnMask
                 )
             )
-            val past = HashMap<String, OnnxValue>()
+            val past = HashMap<String, OnnxTensor>()
             var next = -1
             for (name in decoderFirst.outputNames) {
                 val v = first.get(name).orElse(null) ?: continue
                 keepAlive.add(v)
                 if (name == "logits") next = argmaxLast(v as OnnxTensor)
                 else if (name.startsWith("present")) {
-                    past[name.replaceFirst("present", "past_key_values")] = v
+                    past[name.replaceFirst("present", "past_key_values")] = v as OnnxTensor
                 }
             }
 
@@ -100,7 +100,7 @@ class MarianTranslator(modelDir: File, private val tokenizer: SpTokenizer) : Aut
                 steps++
                 val cur = longTensor(longArrayOf(next.toLong()), longArrayOf(1, 1))
                 keepAlive.add(cur)
-                val feeds = HashMap<String, OnnxValue>()
+                val feeds = HashMap<String, OnnxTensor>()
                 feeds["input_ids"] = cur
                 feeds["encoder_attention_mask"] = attnMask
                 feeds.putAll(past)
@@ -110,7 +110,7 @@ class MarianTranslator(modelDir: File, private val tokenizer: SpTokenizer) : Aut
                     keepAlive.add(v)
                     if (name == "logits") next = argmaxLast(v as OnnxTensor)
                     else if (name.startsWith("present")) {
-                        past[name.replaceFirst("present", "past_key_values")] = v
+                        past[name.replaceFirst("present", "past_key_values")] = v as OnnxTensor
                     }
                 }
             }
