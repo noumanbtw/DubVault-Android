@@ -42,6 +42,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import com.nouman.dubvault.quick.DubState
+import com.nouman.dubvault.quick.EngineTest
 import com.nouman.dubvault.quick.QuickDub
 import com.nouman.dubvault.quick.QuickDubService
 import com.nouman.dubvault.quick.QuickModels
@@ -190,6 +191,8 @@ class MainActivity : Activity() {
     private lateinit var quickModelStatus: TextView
     private lateinit var quickDownloadBtn: Button
     private lateinit var quickDownloadBar: ProgressBar
+    private lateinit var quickEngines: TextView
+    private lateinit var quickTestBtn: Button
     private lateinit var quickDubBtn: Button
     private lateinit var quickStage: TextView
     private lateinit var quickBar: ProgressBar
@@ -1072,6 +1075,16 @@ class MainActivity : Activity() {
         quickDownloadBtn.setOnClickListener { startModelDownload() }
         c.addView(quickDownloadBtn)
 
+        // Phase 13: engine self-test line + manual test button.
+        // Every Quick Mode job also runs this test automatically
+        // before dubbing (cached after the first all-pass).
+        quickEngines = body("")
+        quickEngines.typeface = fontBodySemi
+        c.addView(quickEngines)
+        quickTestBtn = secondaryButton("Test speech engines")
+        quickTestBtn.setOnClickListener { startEngineTest() }
+        c.addView(quickTestBtn)
+
         quickDubBtn = primaryButton("Dub on this phone")
         quickDubBtn.setOnClickListener { startQuickDub() }
         c.addView(quickDubBtn)
@@ -1096,7 +1109,7 @@ class MainActivity : Activity() {
         c.addView(quickError)
         spacer(c, 6)
         c.addView(caption("Urdu → English is not in Quick Mode: no proven offline Urdu→English " +
-            "translation model exists to ship honestly (checked again for v0.4.1). " +
+            "translation model exists to ship honestly (checked again for v0.4.2). " +
             "Forge Link dubs Urdu → English on the PC."))
         root.addView(c)
     }
@@ -1147,6 +1160,47 @@ class MainActivity : Activity() {
         quickDownloadBtn.visibility = if (ready || quickDownloading) View.GONE else View.VISIBLE
         quickDubBtn.isEnabled = ready && !quickRunning && videoUri != null
         quickDubBtn.alpha = if (quickDubBtn.isEnabled) 1f else 0.45f
+        // Phase 13: Engines line — the LIVE DubState summary wins
+        // while a job/test is running (this method is called by the
+        // poller every second and must not clobber it); otherwise
+        // the persisted self-test cache for the selected pair.
+        if (::quickEngines.isInitialized) {
+            val st = DubState.read(this)
+            val liveEngines = if (st != null && st.optString("status") == "running")
+                st.optString("engines") else ""
+            val persisted = if (ready) EngineTest.persisted(this, pair) else null
+            quickEngines.text = when {
+                liveEngines.isNotEmpty() -> "Engines: $liveEngines"
+                persisted != null -> "Engines: ${EngineTest.summary(persisted)}"
+                ready -> "Engines: not tested yet on this phone — " +
+                    "the first dub runs a quick self-test first."
+                else -> ""
+            }
+            quickTestBtn.visibility = if (ready && !quickRunning) View.VISIBLE else View.GONE
+        }
+    }
+
+    /** Manual engine self-test (Phase 13): runs in the :dub process
+     *  via the service's test-only mode; the poller renders the
+     *  outcome from DubState ("tested" terminal state). */
+    private fun startEngineTest() {
+        val pair = quickPair()
+        if (!QuickModels.ready(this, pair)) { toast("Download the models first."); return }
+        quickError.text = ""
+        quickBar.visibility = View.VISIBLE
+        quickBar.progress = 0
+        quickStage.text = "🧪 Testing engines…"
+        maybeRequestNotificationPermission()
+        try {
+            DubState.write(this, "running", "Engine check", 0, pair.code, "engine self-test")
+            QuickDubService.startTest(this, pair.code)
+        } catch (e: Exception) {
+            quickBar.visibility = View.GONE
+            quickStage.text = ""
+            showError("Engine check", "Could not start the engine test: ${e.message}")
+            return
+        }
+        startQuickPolling()
     }
 
     private fun startModelDownload() {
@@ -1268,8 +1322,10 @@ class MainActivity : Activity() {
     }
 
     private fun stageIcon(stage: String): String = when {
+        stage.contains("Engine check") -> "🧪"
         stage.contains("Reading") -> "🔍"
         stage.contains("Extracting") -> "🎧"
+        stage.contains("Finding speech") -> "👂"
         stage.contains("Listening") -> "👂"
         stage.contains("Transcribing") -> "🎙️"
         stage.contains("Translating") -> "🌐"
@@ -1300,7 +1356,12 @@ class MainActivity : Activity() {
                     "(stage $progress% complete).\n\nThis is exactly the failure v0.4.0 is built " +
                     "to survive: the app itself is fine, nothing else was lost, and the job is " +
                     "saved below — tap Resume to run it again.\n\nIf it stops at the same stage " +
-                    "again, note the stage name — it tells us precisely which part to fix next."
+                    "again, note the stage name — it tells us precisely which part to fix next." +
+                    if (stage.contains("Engine check"))
+                        "\n\nThis happened during the pre-flight engine self-test: the engine " +
+                            "named in the stage above is the one that stopped the process — " +
+                            "that is the exact engine the next build will replace."
+                    else ""
                 writeCrumb("quick", stage, false, "pipeline process died (heartbeat stale) · $pairLabel")
                 quickBar.visibility = View.GONE
                 quickStage.text = ""
@@ -1316,12 +1377,37 @@ class MainActivity : Activity() {
             quickBar.visibility = View.VISIBLE
             quickBar.progress = progress
             quickStage.text = "${stageIcon(stage)} $stage…"
+            // Phase 13: live engine summary while the self-test runs
+            // (or rides along at a job's start).
+            val liveEngines = st.optString("engines")
+            if (liveEngines.isNotEmpty() && ::quickEngines.isInitialized) {
+                quickEngines.text = "Engines: $liveEngines"
+            }
             refreshQuickState()
             return
         }
         quickRunning = false
         stopQuickPolling()
         if (quickConsumed) return
+        if (status == "tested") {
+            // Phase 13: terminal state of a MANUAL engine self-test.
+            // Not a dub — no History entry, no result button; the
+            // Engines line + detail text are the whole outcome.
+            quickConsumed = true
+            val engines = st.optString("engines")
+            val detail = st.optString("detail")
+            if (::quickEngines.isInitialized && engines.isNotEmpty()) {
+                quickEngines.text = "Engines: $engines"
+            }
+            quickBar.visibility = View.GONE
+            val allOk = engines.isNotEmpty() && !engines.contains("✗")
+            quickStage.text = if (allOk) "🧪 Engine check complete — all engines passed."
+                else "🧪 Engine check complete — see which engine failed below."
+            if (detail.isNotEmpty()) quickError.text = detail
+            DubState.clear(this)
+            refreshQuickState()
+            return
+        }
         if (status == "done") {
             quickConsumed = true
             val resultUriStr = st.optString("resultUri")

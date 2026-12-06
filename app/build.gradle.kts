@@ -38,8 +38,8 @@ android {
         applicationId = "com.nouman.dubvault"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.4.1"
+        versionCode = 6
+        versionName = "0.4.2"
 
         // Phones only: drop the x86/x86_64 native libs from the sherpa-onnx
         // and onnxruntime AARs so the APK stays as small as possible.
@@ -97,7 +97,7 @@ dependencies {
     // Quick Mode on-device engines. Everything is open-source and runs
     // fully offline after the one-time model download. No cloud, no API
     // keys, no Gemini, no analytics.
-    implementation(files("libs/sherpa-onnx-$sherpaVersion.aar")) // ASR (Whisper) + VAD + Piper TTS
+    implementation(files("libs/sherpa-onnx-$sherpaVersion.aar")) // ASR (Whisper) + Piper TTS (VAD deleted in Phase 13 — FFmpeg silencedetect replaced it)
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.24.3") // Opus-MT translation
     implementation("org.apache.commons:commons-compress:1.27.1") // tar.bz2 model packs (Piper voices)
     // Phase 11: FFmpeg for probe/extract/mux — arthenica retired

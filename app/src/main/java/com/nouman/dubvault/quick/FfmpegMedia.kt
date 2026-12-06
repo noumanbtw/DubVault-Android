@@ -141,6 +141,32 @@ object FfmpegMedia {
         return MediaTools.PcmFiles(origPcm, monoPcm, sr, ch, frames)
     }
 
+    /**
+     * Find the silence intervals in the mono analysis copy via
+     * FFmpeg's `silencedetect` filter (Phase 13 — replaces the
+     * sherpa-onnx Silero VAD, whose constructor killed the :dub
+     * process on the owner's phone). Returns (startSec, endSec)
+     * pairs; a silence still open at end-of-stream comes back with
+     * end = +∞ and [SpeechChunks] clips it. FFmpeg writes the
+     * filter's lines to its log, which FFmpegKit exposes as the
+     * session output.
+     */
+    fun detectSilences(monoFile: File): List<Pair<Double, Double>> {
+        val args = ExtractLogic.silenceDetectArgs(monoFile.absolutePath)
+        val session = try {
+            FFmpegKit.executeWithArguments(args)
+        } catch (t: Throwable) {
+            throw FfmpegException("The speech finder could not start: ${t.message}")
+        }
+        val rc = session.returnCode
+        if (rc == null || !ReturnCode.isSuccess(rc)) {
+            throw FfmpegException(
+                "FFmpeg could not scan this audio for speech (code ${rc?.value ?: "?"}).",
+                tailOf(session.output ?: session.failStackTrace ?: ""))
+        }
+        return SilenceParse.parse(session.output ?: "")
+    }
+
     /** Mux the mixed PCM over a stream-copied video track. */
     fun mux(videoFile: File, mixedPcm: File, sampleRate: Int, channels: Int, outFile: File) {
         val args = ExtractLogic.muxArgs(

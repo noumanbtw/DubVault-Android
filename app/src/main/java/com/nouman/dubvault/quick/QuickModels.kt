@@ -64,9 +64,14 @@ object QuickModels {
     private const val HF_WHISPER = "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main"
     private const val HF_MT = "https://huggingface.co/Xenova"
 
-    /** Shared by every pair: VAD + Whisper-tiny (multilingual ASR). */
+    /** Shared by every pair: Whisper-tiny (multilingual ASR).
+     *  Phase 13: the Silero VAD model is GONE from the pack — its
+     *  sherpa-onnx constructor was the proven on-device killer
+     *  (v0.4.1 died inside it), and speech-finding now runs on
+     *  FFmpeg silencedetect instead. Phones that already downloaded
+     *  the VAD file simply stop requiring it; the file itself is
+     *  ignored. */
     val sharedFiles: List<PackFile> = listOf(
-        PackFile("$GH/asr-models/silero_vad_v5.onnx", "shared/silero_vad_v5.onnx", 2_313_101),
         PackFile("$HF_WHISPER/tiny-encoder.int8.onnx", "shared/tiny-encoder.int8.onnx", 12_937_772),
         PackFile("$HF_WHISPER/tiny-decoder.int8.onnx", "shared/tiny-decoder.int8.onnx", 89_855_401),
         PackFile("$HF_WHISPER/tiny-tokens.txt", "shared/tiny-tokens.txt", 816_730),

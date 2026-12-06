@@ -63,7 +63,8 @@ class QuickDubService : Service() {
         val uriStr = intent?.getStringExtra(EXTRA_URI) ?: ""
         pairCode = intent?.getStringExtra(EXTRA_PAIR) ?: "en-es"
         sourceName = intent?.getStringExtra(EXTRA_NAME) ?: "video.mp4"
-        if (uriStr.isEmpty()) {
+        val testOnly = intent?.getBooleanExtra(EXTRA_TEST_ONLY, false) ?: false
+        if (!testOnly && uriStr.isEmpty()) {
             stopSelf()
             return START_NOT_STICKY
         }
@@ -71,16 +72,76 @@ class QuickDubService : Service() {
         DubState.write(this, "running", "Starting", 0, pairCode, sourceName)
         startHeartbeat()
         val pair = QuickModels.pair(pairCode)
-        val uri = Uri.parse(uriStr)
         val exec = Executors.newSingleThreadExecutor()
         worker = exec
-        exec.execute { runJob(uri, pair) }
+        if (testOnly) {
+            exec.execute { runEngineTestJob(pair) }
+        } else {
+            val uri = Uri.parse(uriStr)
+            exec.execute { runJob(uri, pair) }
+        }
         return START_NOT_STICKY
+    }
+
+    /** The engine self-test callbacks shared by the job gate and
+     *  the manual test: a crumb BEFORE each engine (a native death
+     *  leaves the engine's name as the last stage) and the running
+     *  summary persisted into DubState AFTER each engine. */
+    private fun engineCrumb(): (String) -> Unit = { st ->
+        lastStage = st
+        DubState.write(this, "running", st, lastProgress, pairCode, sourceName)
+    }
+
+    private fun engineResults(): (List<EngineTest.Result>) -> Unit = { rs ->
+        DubState.write(this, "running", lastStage, lastProgress, pairCode, sourceName,
+            engines = EngineTest.summary(rs))
+    }
+
+    /** Manual 'Test speech engines' job (Phase 13): run the three
+     *  engine tests and land on a terminal "tested" state the UI
+     *  renders as the Engines line + per-engine detail. No video,
+     *  no History entry, no result notification — it is a
+     *  diagnostic, not a dub. */
+    private fun runEngineTestJob(pair: QuickModels.PairPack) {
+        try {
+            val results = EngineTest.runAll(this, pair, engineCrumb(), engineResults())
+            DubState.write(this, "tested", "Engine check complete", 100, pairCode, sourceName,
+                engines = EngineTest.summary(results),
+                detail = EngineTest.detailLines(results))
+        } catch (e: Throwable) {
+            val detail = "${e.javaClass.simpleName}: ${e.message}"
+            DubState.write(this, "failed", "Engine check", lastProgress, pairCode, sourceName,
+                error = "Engine check", detail = detail)
+            notifyFailure("Engine check")
+        } finally {
+            heartbeat?.shutdownNow()
+            try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (e: Exception) {}
+            stopSelf()
+        }
     }
 
     private fun runJob(uri: Uri, pair: QuickModels.PairPack) {
         val workDir = File(cacheDir, "quickwork")
         try {
+            // Phase 13 pre-flight gate: exercise Whisper / Translate
+            // / Voice in this process BEFORE staging or decoding
+            // anything (cached after the first all-pass — see
+            // EngineTest). A caught failure stops the job here with
+            // the engine named; a native death leaves the engine's
+            // name as the last crumb for the UI's stale-heartbeat
+            // report. If the models are not downloaded yet this is
+            // skipped and QuickDub.run raises the Models error as
+            // before.
+            if (QuickModels.ready(this, pair)) {
+                val results = EngineTest.ensure(this, pair, engineCrumb(), engineResults())
+                val failed = results.firstOrNull { !it.ok }
+                if (failed != null) throw QuickDub.QuickException(
+                    "Engine check",
+                    "The ${failed.engine} engine failed its pre-flight self-test: ${failed.detail}\n\n" +
+                        "The dub was stopped before wasting time on it — this engine cannot run " +
+                        "on this phone as currently built, and the stage name above says exactly " +
+                        "which one it is.")
+            }
             // Stage the picked video as a plain file: FFmpeg cannot
             // open content:// URIs, and a local copy also survives
             // the picker grant expiring mid-job.
@@ -320,6 +381,18 @@ class QuickDubService : Service() {
         const val EXTRA_URI = "uri"
         const val EXTRA_PAIR = "pair"
         const val EXTRA_NAME = "name"
+        const val EXTRA_TEST_ONLY = "test_only"
+
+        /** Start a test-only run of the engine self-test (Phase 13)
+         *  for [pairCode] — no video involved. */
+        fun startTest(context: Context, pairCode: String) {
+            val i = Intent(context, QuickDubService::class.java)
+            i.putExtra(EXTRA_TEST_ONLY, true)
+            i.putExtra(EXTRA_PAIR, pairCode)
+            i.putExtra(EXTRA_NAME, "engine self-test")
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i)
+            else context.startService(i)
+        }
 
         fun start(context: Context, uri: Uri, pairCode: String, sourceName: String) {
             val i = Intent(context, QuickDubService::class.java)

@@ -31,11 +31,12 @@ object DubState {
         resultUri: String = "",
         resultName: String = "",
         error: String = "",
-        detail: String = ""
+        detail: String = "",
+        engines: String? = null
     ) {
         try {
             val j = JSONObject()
-            j.put("status", status) // running | done | failed
+            j.put("status", status) // running | done | failed | tested
             j.put("stage", stage)
             j.put("progress", progress)
             j.put("heartbeat", System.currentTimeMillis())
@@ -45,6 +46,14 @@ object DubState {
             j.put("resultName", resultName)
             j.put("error", error)
             j.put("detail", detail)
+            // Phase 13: the engine self-test summary ("Whisper ✓ ·
+            // Translate ✓ · Voice ✓"). Most writes (heartbeat ticks,
+            // stage changes) pass engines = null and must NOT erase
+            // the last known summary, so it is carried over from the
+            // previous state file; only the self-test writes it
+            // explicitly as results land.
+            val enginesValue = engines ?: read(context)?.optString("engines", "") ?: ""
+            j.put("engines", enginesValue)
             val f = file(context)
             val tmp = File(f.parentFile, f.name + ".tmp")
             tmp.writeText(j.toString())

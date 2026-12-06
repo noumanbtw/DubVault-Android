@@ -11,9 +11,6 @@ import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
-import com.k2fsa.sherpa.onnx.SileroVadModelConfig
-import com.k2fsa.sherpa.onnx.Vad
-import com.k2fsa.sherpa.onnx.VadModelConfig
 import java.io.File
 import java.io.RandomAccessFile
 import kotlin.math.min
@@ -21,7 +18,10 @@ import kotlin.math.min
 /**
  * The Quick Mode pipeline — a whole dub on the phone, no PC:
  *
- *   video -> stream-decode audio TO DISK -> Silero VAD finds the speech
+ *   video -> stream-decode audio TO DISK -> FFmpeg silencedetect +
+ *            pure-Kotlin planner find the speech chunks (Phase 13:
+ *            the sherpa Silero VAD was deleted — its constructor was
+ *            the proven on-device killer, v0.4.1)
  *         -> Whisper-tiny transcribes each speech segment (source lang)
  *         -> Opus-MT translates it on-device
  *         -> Piper speaks it in the target language's own voice
@@ -141,9 +141,12 @@ class QuickDub(private val context: Context) {
         }
         onProgress(10)
 
-        // ---- Stage: VAD ----
-        val segments = detectSpeech(root, pcm, onStage, crumb)
-        if (segments.isEmpty()) throw QuickException("Listening for speech", "No speech was detected in this video.")
+        // ---- Stage: speech-finding (Phase 13: FFmpeg silencedetect
+        // + SpeechChunks planner — no sherpa call happens before
+        // Whisper any more; the VAD that died on the owner's phone
+        // is deleted, not bypassed) ----
+        val segments = findSpeech(useFfmpeg, pcm, onStage, crumb)
+        if (segments.isEmpty()) throw QuickException("Finding speech", "No speech was detected in this video.")
         onProgress(20)
 
         // ---- Stage: ASR ----
@@ -243,93 +246,41 @@ class QuickDub(private val context: Context) {
 
     // ------------------------------------------------------------------
 
-    private fun detectSpeech(root: File, pcm: MediaTools.PcmFiles, onStage: (String) -> Unit, crumb: (String) -> Unit): List<Segment> {
-        stage("Listening for speech", onStage, crumb)
-        // Phase 12 substage breadcrumbs: v0.4.0 died somewhere inside
-        // this stage on the owner's phone (the first sherpa-onnx
-        // native call of the whole pipeline). Each risky native step
-        // now gets a crumb BEFORE it runs, so a repeat death names
-        // the substage — detector load vs scanning vs a specific
-        // block — instead of just "Listening for speech".
-        crumb("Listening for speech · loading detector")
-        val vad = try {
-            Vad(
-                context.assets,
-                VadModelConfig(
-                    sileroVadModelConfig = SileroVadModelConfig(
-                        model = File(root, "shared/silero_vad_v5.onnx").absolutePath,
-                        threshold = 0.5f,
-                        minSilenceDuration = 0.5f,
-                        minSpeechDuration = 0.25f,
-                        windowSize = 512,
-                        maxSpeechDuration = 20f
-                    ),
-                    sampleRate = 16_000,
-                    numThreads = 2,
-                    provider = "cpu",
-                    debug = false
-                )
-            )
-        } catch (e: Throwable) {
-            throw QuickException("Listening for speech", "The speech detector failed to start: ${e.message}", e)
-        }
-        crumb("Listening for speech · detector ready")
-        val raw = ArrayList<Segment>()
-        try {
-            // Stream the mono file in 10 s blocks; feed 512-sample windows.
-            val blockSamples = 160_000
-            val totalMono = pcm.monoSamples
-            var blockStart = 0L
-            val window = 512
-            while (blockStart < totalMono) {
-                val count = min(blockSamples.toLong(), totalMono - blockStart).toInt()
-                val block = MediaTools.readMonoRange(pcm.monoFile, blockStart, count)
-                var i = 0
-                while (i < block.size) {
-                    val n = min(window, block.size - i)
-                    val chunk = FloatArray(window)
-                    block.copyInto(chunk, 0, i, i + n)
-                    vad.acceptWaveform(chunk)
-                    while (!vad.empty()) {
-                        val seg = vad.front()
-                        raw.add(Segment(seg.start / 16000.0, (seg.start + seg.samples.size) / 16000.0))
-                        vad.pop()
-                    }
-                    i += n
-                }
-                blockStart += count
-                crumb("Listening for speech · scanned ${blockStart / 16000}s of ${totalMono / 16000}s")
+    /**
+     * Speech-finding, Phase 13 style: FFmpeg `silencedetect` finds
+     * the silences, the pure-Kotlin [SpeechChunks] planner turns
+     * them into ≤30 s speech chunks aligned to silence boundaries
+     * (fixed grid inside pause-free monologues). This stage makes
+     * ZERO sherpa-onnx calls — the Silero VAD it replaces died
+     * inside its constructor on the owner's phone (v0.4.1, named by
+     * the Phase 12 breadcrumbs) and is deleted outright.
+     *
+     * On the non-FFmpeg fallback path (devices FFmpeg's binaries do
+     * not cover) there is no silencedetect either, so the planner
+     * gets an empty silence list and the whole clip is chunked on
+     * the fixed 30 s grid — Whisper simply hears some pauses.
+     */
+    private fun findSpeech(useFfmpeg: Boolean, pcm: MediaTools.PcmFiles, onStage: (String) -> Unit, crumb: (String) -> Unit): List<Segment> {
+        stage("Finding speech", onStage, crumb)
+        val durationSec = pcm.monoSamples / 16000.0
+        val silences: List<Pair<Double, Double>> = if (useFfmpeg) {
+            crumb("Finding speech · scanning for silences")
+            try {
+                FfmpegMedia.detectSilences(pcm.monoFile)
+            } catch (e: FfmpegMedia.FfmpegException) {
+                throw QuickException("Finding speech",
+                    e.message + if (e.logTail.isNotEmpty()) "\n\n${e.logTail}" else "", e)
+            } catch (e: Throwable) {
+                throw QuickException("Finding speech", "The speech finder failed: ${e.message}", e)
             }
-            crumb("Listening for speech · finishing scan")
-            vad.flush()
-            while (!vad.empty()) {
-                val seg = vad.front()
-                raw.add(Segment(seg.start / 16000.0, (seg.start + seg.samples.size) / 16000.0))
-                vad.pop()
-            }
-        } catch (e: Throwable) {
-            throw QuickException("Listening for speech", "The speech detector failed: ${e.message}", e)
-        } finally {
-            try { vad.release() } catch (e: Exception) {}
+        } else {
+            crumb("Finding speech · fixed grid (no FFmpeg on this device)")
+            emptyList()
         }
-        crumb("Listening for speech · scan complete (${raw.size} speech parts)")
-        val merged = ArrayList<Segment>()
-        for (s in raw.sortedBy { it.startSec }) {
-            val last = merged.lastOrNull()
-            if (last != null && s.startSec - last.endSec < 0.35) {
-                merged[merged.lastIndex] = Segment(last.startSec, maxOf(last.endSec, s.endSec))
-            } else merged.add(s)
-        }
-        val out = ArrayList<Segment>()
-        for (s in merged) {
-            var start = s.startSec
-            while (s.endSec - start > 14.0) {
-                out.add(Segment(start, start + 14.0))
-                start += 14.0
-            }
-            if (s.endSec - start >= 0.3) out.add(Segment(start, s.endSec))
-        }
-        return out
+        crumb("Finding speech · planning chunks")
+        val chunks = SpeechChunks.plan(silences, durationSec)
+        crumb("Finding speech · ${chunks.size} speech parts")
+        return chunks.map { Segment(it.startSec, it.endSec) }
     }
 
     private fun transcribe(root: File, pcm: MediaTools.PcmFiles, segments: List<Segment>, srcLang: String, onStage: (String) -> Unit, crumb: (String) -> Unit) {
@@ -363,7 +314,7 @@ class QuickDub(private val context: Context) {
                         // small; halving the thread pool lowers the
                         // peak memory/CPU spike of each decode on a
                         // phone that is also carrying FFmpeg + the
-                        // VAD/TTS native libs in the same process.
+                        // TTS native libs in the same process.
                         numThreads = 2,
                         provider = "cpu",
                         debug = false
@@ -410,31 +361,8 @@ class QuickDub(private val context: Context) {
         }
     }
 
-    private fun createTts(voiceDir: File, voice: QuickModels.VoicePack): OfflineTts {
-        return OfflineTts(
-            context.assets,
-            OfflineTtsConfig(
-                model = OfflineTtsModelConfig(
-                    vits = OfflineTtsVitsModelConfig(
-                        model = File(voiceDir, voice.voiceModel).absolutePath,
-                        lexicon = "",
-                        tokens = File(voiceDir, "tokens.txt").absolutePath,
-                        dataDir = File(voiceDir, "espeak-ng-data").absolutePath,
-                        dictDir = "",
-                        noiseScale = 0.667f,
-                        noiseScaleW = 0.8f,
-                        lengthScale = 1.0f
-                    ),
-                    numThreads = 2,
-                    provider = "cpu",
-                    debug = false
-                ),
-                ruleFsts = "",
-                ruleFars = "",
-                maxNumSentences = 1
-            )
-        )
-    }
+    private fun createTts(voiceDir: File, voice: QuickModels.VoicePack): OfflineTts =
+        newTts(context, voiceDir, voice)
 
     /** Generate the voice for one line (long lines are split on sentence ends). */
     private fun synthesize(tts: OfflineTts, text: String, targetSr: Int): FloatArray {
@@ -564,5 +492,34 @@ class QuickDub(private val context: Context) {
 
     companion object {
         const val MAX_SECONDS = 150.0
+
+        /** Build a Piper voice (Phase 13: shared with the engine
+         *  self-test, so the test exercises EXACTLY the configuration
+         *  the pipeline will use — one definition, two callers). */
+        fun newTts(context: Context, voiceDir: File, voice: QuickModels.VoicePack): OfflineTts {
+            return OfflineTts(
+                context.assets,
+                OfflineTtsConfig(
+                    model = OfflineTtsModelConfig(
+                        vits = OfflineTtsVitsModelConfig(
+                            model = File(voiceDir, voice.voiceModel).absolutePath,
+                            lexicon = "",
+                            tokens = File(voiceDir, "tokens.txt").absolutePath,
+                            dataDir = File(voiceDir, "espeak-ng-data").absolutePath,
+                            dictDir = "",
+                            noiseScale = 0.667f,
+                            noiseScaleW = 0.8f,
+                            lengthScale = 1.0f
+                        ),
+                        numThreads = 2,
+                        provider = "cpu",
+                        debug = false
+                    ),
+                    ruleFsts = "",
+                    ruleFars = "",
+                    maxNumSentences = 1
+                )
+            )
+        }
     }
 }
