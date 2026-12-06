@@ -1,0 +1,302 @@
+package com.nouman.dubvault.quick
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.IBinder
+import android.provider.MediaStore
+import com.nouman.dubvault.R
+import java.io.File
+import java.io.InputStream
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+
+/**
+ * Quick Mode's pipeline host (Phase 11) — a foreground service in
+ * its OWN process (`android:process=":dub"`, type mediaProcessing).
+ *
+ * Why a separate process: in v0.2.0–v0.3.0 the pipeline ran in the
+ * UI process, so when the media stack died natively the whole app
+ * died with it and no error could ever be shown. Now:
+ *  - the pipeline (FFmpeg + sherpa + ONNX — all native-heavy) lives
+ *    and, if it must, DIES in :dub;
+ *  - this service keeps a foreground notification with the live
+ *    stage + progress, so the work is visible and the process is
+ *    foreground-priority while it runs;
+ *  - every stage change + a 5 s heartbeat go to the DubState file;
+ *    the UI polls it — a stale heartbeat with status "running" is
+ *    how the UI knows the pipeline process died, and at which stage;
+ *  - the finished MP4 is saved to Downloads/DubVault from HERE, so
+ *    even if the UI is closed the dub completes and the result
+ *    notification (tap to open) still lands.
+ */
+class QuickDubService : Service() {
+
+    private var worker: java.util.concurrent.ExecutorService? = null
+    @Volatile private var heartbeat: ScheduledExecutorService? = null
+    @Volatile private var lastStage = "Starting"
+    @Volatile private var lastProgress = 0
+    @Volatile private var pairCode = ""
+    @Volatile private var sourceName = ""
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val uriStr = intent?.getStringExtra(EXTRA_URI) ?: ""
+        pairCode = intent?.getStringExtra(EXTRA_PAIR) ?: "en-es"
+        sourceName = intent?.getStringExtra(EXTRA_NAME) ?: "video.mp4"
+        if (uriStr.isEmpty()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        ensureChannels()
+        startForegroundCompat(progressNotification("Starting…", 0, true))
+        DubState.write(this, "running", "Starting", 0, pairCode, sourceName)
+        startHeartbeat()
+        val pair = QuickModels.pair(pairCode)
+        val uri = Uri.parse(uriStr)
+        val exec = Executors.newSingleThreadExecutor()
+        worker = exec
+        exec.execute { runJob(uri, pair) }
+        return START_NOT_STICKY
+    }
+
+    private fun runJob(uri: Uri, pair: QuickModels.PairPack) {
+        val workDir = File(cacheDir, "quickwork")
+        try {
+            // Stage the picked video as a plain file: FFmpeg cannot
+            // open content:// URIs, and a local copy also survives
+            // the picker grant expiring mid-job.
+            DubState.write(this, "running", "Reading the video", 1, pairCode, sourceName)
+            val local = FfmpegMedia.copyUriToFile(this, uri, File(cacheDir, "quick_input.mp4"))
+            val out = QuickDub(this).run(
+                videoUri = uri,
+                pair = pair,
+                workDir = workDir,
+                onStage = { s ->
+                    lastStage = s.removeSuffix("…")
+                    DubState.write(this, "running", lastStage, lastProgress, pairCode, sourceName)
+                    updateNotification()
+                },
+                onProgress = { p ->
+                    lastProgress = p
+                    DubState.write(this, "running", lastStage, p, pairCode, sourceName)
+                    updateNotification()
+                },
+                crumb = { st ->
+                    lastStage = st
+                    DubState.write(this, "running", st, lastProgress, pairCode, sourceName)
+                },
+                localFile = local
+            )
+            val name = "DubVault_${pair.tgt.uppercase()}_quick_" +
+                sourceName.substringBeforeLast('.') + ".mp4"
+            val savedUri = out.inputStream().use { saveToDownloads(name, it) }
+            out.delete()
+            try { local.delete() } catch (e: Exception) {}
+            try { workDir.deleteRecursively() } catch (e: Exception) {}
+            DubState.write(this, "done", "Done", 100, pairCode, sourceName,
+                resultUri = savedUri.toString(), resultName = name)
+            notifyResult("$sourceName → ${QuickModels.langName(pair.tgt)} (Quick Mode)", savedUri)
+        } catch (e: QuickDub.QuickException) {
+            val detail = (e.message ?: "failed") +
+                (e.cause?.let { "\n\nUnderlying error: ${it.javaClass.simpleName}: ${it.message}" } ?: "")
+            DubState.write(this, "failed", e.stage, lastProgress, pairCode, sourceName,
+                error = e.stage, detail = detail)
+            notifyFailure(e.stage)
+            try { workDir.deleteRecursively() } catch (ignored: Exception) {}
+        } catch (e: Throwable) {
+            val detail = "${e.javaClass.simpleName}: ${e.message}"
+            DubState.write(this, "failed", lastStage, lastProgress, pairCode, sourceName,
+                error = lastStage, detail = detail)
+            notifyFailure(lastStage)
+            try { workDir.deleteRecursively() } catch (ignored: Exception) {}
+        } finally {
+            heartbeat?.shutdownNow()
+            try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (e: Exception) {}
+            stopSelf()
+        }
+    }
+
+    // ---------------- heartbeat ----------------
+
+    private fun startHeartbeat() {
+        heartbeat?.shutdownNow()
+        val hb = Executors.newSingleThreadScheduledExecutor()
+        heartbeat = hb
+        hb.scheduleWithFixedDelay({
+            // Only the timestamp changes — that is the point: the UI
+            // distinguishes "long stage" from "process is gone".
+            DubState.write(this, "running", lastStage, lastProgress, pairCode, sourceName)
+        }, 5, 5, TimeUnit.SECONDS)
+    }
+
+    // ---------------- notifications ----------------
+
+    private fun ensureChannels() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (nm.getNotificationChannel(CHANNEL_PROGRESS) == null) {
+                nm.createNotificationChannel(NotificationChannel(
+                    CHANNEL_PROGRESS, "Dub in progress", NotificationManager.IMPORTANCE_LOW
+                ).apply { description = "Live stage + progress while Quick Mode dubs on this phone." })
+            }
+            if (nm.getNotificationChannel(CHANNEL_RESULTS) == null) {
+                nm.createNotificationChannel(NotificationChannel(
+                    CHANNEL_RESULTS, "Dub results", NotificationManager.IMPORTANCE_DEFAULT
+                ).apply { description = "Tells you when a dub is finished and ready to open." })
+            }
+        }
+    }
+
+    private fun progressNotification(stage: String, progress: Int, indeterminate: Boolean): Notification {
+        val launch = packageManager.getLaunchIntentForPackage(packageName)
+        val pi = if (launch != null) PendingIntent.getActivity(
+            this, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE) else null
+        val b = Notification.Builder(this, CHANNEL_PROGRESS)
+            .setSmallIcon(R.drawable.ic_logo_foreground)
+            .setContentTitle("DubVault — dubbing on this phone")
+            .setContentText("$stage · $sourceName")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+        if (pi != null) b.setContentIntent(pi)
+        if (indeterminate) b.setProgress(0, 0, true) else b.setProgress(100, progress, false)
+        return b.build()
+    }
+
+    private fun updateNotification() {
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(NOTIF_PROGRESS, progressNotification(lastStage, lastProgress, false))
+        } catch (e: Exception) { /* a failed notification update must not fail the dub */ }
+    }
+
+    private fun notifyResult(title: String, uri: Uri) {
+        try {
+            ensureChannels()
+            val intent = Intent(Intent.ACTION_VIEW)
+            intent.setDataAndType(uri, "video/mp4")
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            val pi = PendingIntent.getActivity(this, uri.hashCode(), intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val n = Notification.Builder(this, CHANNEL_RESULTS)
+                .setSmallIcon(R.drawable.ic_logo_foreground)
+                .setContentTitle("DubVault — dub finished")
+                .setContentText(title)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .build()
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .notify(uri.hashCode(), n)
+        } catch (e: Exception) { /* optional by design */ }
+    }
+
+    private fun notifyFailure(stage: String) {
+        try {
+            ensureChannels()
+            val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
+            val pi = PendingIntent.getActivity(this, 1, launch,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val n = Notification.Builder(this, CHANNEL_RESULTS)
+                .setSmallIcon(R.drawable.ic_logo_foreground)
+                .setContentTitle("DubVault — dub stopped")
+                .setContentText("Stopped at $stage — open DubVault for details and Resume.")
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .build()
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .notify(NOTIF_FAILURE, n)
+        } catch (e: Exception) { /* optional by design */ }
+    }
+
+    private fun startForegroundCompat(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= 35) {
+            // mediaProcessing is the Android 15 type made for exactly
+            // this (time-consuming media conversion, 6 h/day budget).
+            startForeground(NOTIF_PROGRESS, notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+        } else {
+            @Suppress("DEPRECATION")
+            startForeground(NOTIF_PROGRESS, notification)
+        }
+    }
+
+    /** Android 15 calls this if the mediaProcessing budget runs
+     *  out — record it as a clean failure instead of dying. */
+    override fun onTimeout(startId: Int) {
+        DubState.write(this, "failed", lastStage, lastProgress, pairCode, sourceName,
+            error = "Timed out",
+            detail = "Android stopped the dub service (media-processing time budget). " +
+                "The video and settings are saved — reopen DubVault and tap Resume.")
+        notifyFailure("Timed out")
+        heartbeat?.shutdownNow()
+        try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (e: Exception) {}
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        heartbeat?.shutdownNow()
+        worker?.shutdownNow()
+        super.onDestroy()
+    }
+
+    /** Save a stream into Downloads/DubVault via MediaStore (API 29+);
+     *  older devices fall back to the app folder. Same behaviour the
+     *  UI used in v0.3.0 — now done by the pipeline process itself. */
+    private fun saveToDownloads(name: String, input: InputStream): Uri {
+        if (Build.VERSION.SDK_INT >= 29) {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, name)
+                put(MediaStore.Downloads.MIME_TYPE, "video/mp4")
+                put(MediaStore.Downloads.RELATIVE_PATH,
+                    Environment.DIRECTORY_DOWNLOADS + "/DubVault")
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("MediaStore insert failed")
+            val out = contentResolver.openOutputStream(uri)
+                ?: throw IllegalStateException("cannot open Downloads file")
+            input.copyTo(out)
+            out.close()
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            contentResolver.update(uri, values, null, null)
+            return uri
+        }
+        val dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
+        val f = File(dir, name)
+        val out = java.io.FileOutputStream(f)
+        input.copyTo(out)
+        out.close()
+        return Uri.fromFile(f)
+    }
+
+    companion object {
+        private const val CHANNEL_PROGRESS = "dubvault_jobs"
+        private const val CHANNEL_RESULTS = "dubvault_results"
+        private const val NOTIF_PROGRESS = 4101
+        private const val NOTIF_FAILURE = 4102
+        const val EXTRA_URI = "uri"
+        const val EXTRA_PAIR = "pair"
+        const val EXTRA_NAME = "name"
+
+        fun start(context: Context, uri: Uri, pairCode: String, sourceName: String) {
+            val i = Intent(context, QuickDubService::class.java)
+            i.putExtra(EXTRA_URI, uri.toString())
+            i.putExtra(EXTRA_PAIR, pairCode)
+            i.putExtra(EXTRA_NAME, sourceName)
+            if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(i)
+            else context.startService(i)
+        }
+    }
+}
