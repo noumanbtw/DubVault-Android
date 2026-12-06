@@ -31,18 +31,12 @@ if (!sherpaAar.exists()) {
 }
 
 // ---------------------------------------------------------------------------
-// Brand fonts: BISECT 5 - Space Grotesk decode, but write the TTF to
-// build/fonttest/ instead of src/main/assets/fonts/. Splits "decode
-// ops throw" vs "TTF in assets breaks a task".
+// Brand fonts: BISECT 6 - read the b64 file only (no decode, no write).
 // ---------------------------------------------------------------------------
 val fontAssetsDir = layout.projectDirectory.dir("src/main/assets/fonts").asFile
 val sgB64 = layout.projectDirectory.file("fontdata/space_grotesk.b64").asFile
-val sgBytes = java.util.Base64.getMimeDecoder().decode(sgB64.readText())
-val sgTestDir = layout.buildDirectory.dir("fonttest").get().asFile
-sgTestDir.mkdirs()
-val sgTestFile = java.io.File(sgTestDir, "space_grotesk.ttf")
-sgTestFile.writeBytes(sgBytes)
-println("bisect5: decoded ${sgBytes.size} bytes, wrote ${sgTestFile.length()} to build/fonttest")
+val sgText = sgB64.readText()
+println("bisect6: read ${sgText.length} chars from fontdata/space_grotesk.b64")
 
 android {
     namespace = "com.nouman.dubvault"
