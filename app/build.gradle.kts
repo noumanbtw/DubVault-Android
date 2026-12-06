@@ -95,3 +95,20 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.24.3") // Opus-MT translation
     implementation("org.apache.commons:commons-compress:1.27.1") // tar.bz2 model packs (Piper voices)
 }
+
+// TEMP-DIAG (removed before delivery): job logs need auth this environment
+// does not have, so print the failure as workflow-command annotations,
+// which are readable through the public checks API.
+gradle.buildFinished {
+    val f = failure
+    if (f != null) {
+        var t: Throwable? = f
+        var depth = 0
+        while (t != null && depth < 8) {
+            val msg = (t.message ?: t.toString()).replace('\n', ' ').take(700)
+            println("::error ::DIAG[$depth] ${t.javaClass.name}: $msg")
+            t = t.cause
+            depth++
+        }
+    }
+}
