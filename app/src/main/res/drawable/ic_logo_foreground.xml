@@ -1,1 +1,44 @@
-PCEtLSBEdWJWYXVsdCBicmFuZCBtYXJrOiBhIHZhdWx0IGRvb3IgKHJvdW5kZWQgc3F1YXJlICsgcmluZykgd2l0aCBhCiAgICAgdm9pY2Ugd2F2ZWZvcm0gaW5zaWRlIOKAlCAieW91ciB2b2ljZSwgbG9ja2VkIGluLCBpbiBldmVyeSBsYW5ndWFnZSIuCiAgICAgRHJhd24gb24gdGhlIDEwOGRwIGFkYXB0aXZlLWljb24gY2FudmFzLCBjb250ZW50IGluc2lkZSB0aGUgc2FmZSB6b25lLiAtLT4KPHZlY3RvciB4bWxuczphbmRyb2lkPSJodHRwOi8vc2NoZW1hcy5hbmRyb2lkLmNvbS9hcGsvcmVzL2FuZHJvaWQiCiAgICBhbmRyb2lkOndpZHRoPSIxMDhkcCIKICAgIGFuZHJvaWQ6aGVpZ2h0PSIxMDhkcCIKICAgIGFuZHJvaWQ6dmlld3BvcnRXaWR0aD0iMTA4IgogICAgYW5kcm9pZDp2aWV3cG9ydEhlaWdodD0iMTA4Ij4KICAgIDwhLS0gdmF1bHQgZG9vciAtLT4KICAgIDxwYXRoCiAgICAgICAgYW5kcm9pZDpwYXRoRGF0YT0iTTMwLDIyIGg0OCBhOCw4IDAgMCAxIDgsOCB2NDggYTgsOCAwIDAgMSAtOCw4IGgtNDggYTgsOCAwIDAgMSAtOCwtOCB2LTQ4IGE4LDggMCAwIDEgOCwtOCB6IgogICAgICAgIGFuZHJvaWQ6ZmlsbENvbG9yPSIjMTYyMzNGIgogICAgICAgIGFuZHJvaWQ6c3Ryb2tlQ29sb3I9IiM0RjdDRkYiCiAgICAgICAgYW5kcm9pZDpzdHJva2VXaWR0aD0iNCIgLz4KICAgIDwhLS0gZG9vciBib2x0cyAtLT4KICAgIDxwYXRoCiAgICAgICAgYW5kcm9pZDpwYXRoRGF0YT0iTTMwLDMwIG0tMy4yLDAgYTMuMiwzLjIgMCAxIDAgNi40LDAgYTMuMiwzLjIgMCAxIDAgLTYuNCwwIgogICAgICAgIGFuZHJvaWQ6ZmlsbENvbG9yPSIjN0FBMkZGIiAvPgogICAgPHBhdGgKICAgICAgICBhbmRyb2lkOnBhdGhEYXRhPSJNNzgsMzAgbS0zLjIsMCBhMy4yLDMuMiAwIDEgMCA2LjQsMCBhMy4yLDMuMiAwIDEgMCAtNi40LDAiCiAgICAgICAgYW5kcm9pZDpmaWxsQ29sb3I9IiM3QUEyRkYiIC8+CiAgICA8cGF0aAogICAgICAgIGFuZHJvaWQ6cGF0aERhdGE9Ik0zMCw3OCBtLTMuMiwwIGEzLjIsMy4yIDAgMSAwIDYuNCwwIGEzLjIsMy4yIDAgMSAwIC02LjQsMCIKICAgICAgICBhbmRyb2lkOmZpbGxDb2xvcj0iIzdBQTJGRiIgLz4KICAgIDxwYXRoCiAgICAgICAgYW5kcm9pZDpwYXRoRGF0YT0iTTc4LDc4IG0tMy4yLDAgYTMuMiwzLjIgMCAxIDAgNi40LDAgYTMuMiwzLjIgMCAxIDAgLTYuNCwwIgogICAgICAgIGFuZHJvaWQ6ZmlsbENvbG9yPSIjN0FBMkZGIiAvPgogICAgPCEtLSBkaWFsIHJpbmcgLS0+CiAgICA8cGF0aAogICAgICAgIGFuZHJvaWQ6cGF0aERhdGE9Ik01NCwzOCBhMTYsMTYgMCAxIDAgMCwzMiBhMTYsMTYgMCAxIDAgMCwtMzIgeiIKICAgICAgICBhbmRyb2lkOmZpbGxDb2xvcj0iIzBCMEUxMyIKICAgICAgICBhbmRyb2lkOnN0cm9rZUNvbG9yPSIjN0FBMkZGIgogICAgICAgIGFuZHJvaWQ6c3Ryb2tlV2lkdGg9IjMiIC8+CiAgICA8IS0tIHdhdmVmb3JtIGJhcnMgaW5zaWRlIHRoZSBkaWFsIC0tPgogICAgPHBhdGgKICAgICAgICBhbmRyb2lkOnBhdGhEYXRhPSJNNDQuNSw0OSBoMy40IHYxMCBoLTMuNCB6IgogICAgICAgIGFuZHJvaWQ6ZmlsbENvbG9yPSIjRThFQUYwIiAvPgogICAgPHBhdGgKICAgICAgICBhbmRyb2lkOnBhdGhEYXRhPSJNNTIuMyw0NC41IGgzLjQgdjE5IGgtMy40IHoiCiAgICAgICAgYW5kcm9pZDpmaWxsQ29sb3I9IiM0RjdDRkYiIC8+CiAgICA8cGF0aAogICAgICAgIGFuZHJvaWQ6cGF0aERhdGE9Ik02MC4xLDQ5IGgzLjQgdjEwIGgtMy40IHoiCiAgICAgICAgYW5kcm9pZDpmaWxsQ29sb3I9IiNFOEVBRjAiIC8+CjwvdmVjdG9yPgo=
+<!-- DubVault brand mark: a vault door (rounded square + ring) with a
+     voice waveform inside — "your voice, locked in, in every language".
+     Drawn on the 108dp adaptive-icon canvas, content inside the safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- vault door -->
+    <path
+        android:pathData="M30,22 h48 a8,8 0 0 1 8,8 v48 a8,8 0 0 1 -8,8 h-48 a8,8 0 0 1 -8,-8 v-48 a8,8 0 0 1 8,-8 z"
+        android:fillColor="#16233F"
+        android:strokeColor="#4F7CFF"
+        android:strokeWidth="4" />
+    <!-- door bolts -->
+    <path
+        android:pathData="M30,30 m-3.2,0 a3.2,3.2 0 1 0 6.4,0 a3.2,3.2 0 1 0 -6.4,0"
+        android:fillColor="#7AA2FF" />
+    <path
+        android:pathData="M78,30 m-3.2,0 a3.2,3.2 0 1 0 6.4,0 a3.2,3.2 0 1 0 -6.4,0"
+        android:fillColor="#7AA2FF" />
+    <path
+        android:pathData="M30,78 m-3.2,0 a3.2,3.2 0 1 0 6.4,0 a3.2,3.2 0 1 0 -6.4,0"
+        android:fillColor="#7AA2FF" />
+    <path
+        android:pathData="M78,78 m-3.2,0 a3.2,3.2 0 1 0 6.4,0 a3.2,3.2 0 1 0 -6.4,0"
+        android:fillColor="#7AA2FF" />
+    <!-- dial ring -->
+    <path
+        android:pathData="M54,38 a16,16 0 1 0 0,32 a16,16 0 1 0 0,-32 z"
+        android:fillColor="#0B0E13"
+        android:strokeColor="#7AA2FF"
+        android:strokeWidth="3" />
+    <!-- waveform bars inside the dial -->
+    <path
+        android:pathData="M44.5,49 h3.4 v10 h-3.4 z"
+        android:fillColor="#E8EAF0" />
+    <path
+        android:pathData="M52.3,44.5 h3.4 v19 h-3.4 z"
+        android:fillColor="#4F7CFF" />
+    <path
+        android:pathData="M60.1,49 h3.4 v10 h-3.4 z"
+        android:fillColor="#E8EAF0" />
+</vector>
