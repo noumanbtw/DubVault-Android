@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Forge Link talks plain HTTP to the owner's own PC on the home Wi-Fi
+     (the PC UI has no TLS). Cleartext is therefore enabled; the app only
+     ever connects to the address the user types in (their PC). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
