@@ -16,6 +16,7 @@ import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -25,11 +26,14 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Spinner
-import android.widget.ArrayAdapter
 import android.widget.TextView
 import android.widget.Toast
+import com.nouman.dubvault.quick.QuickDub
+import com.nouman.dubvault.quick.QuickModels
 import org.json.JSONObject
 import java.io.BufferedReader
+import java.io.File
+import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -37,26 +41,58 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 /**
- * DubVault for Android — the phone front-end for the DubVault PC engine.
+ * DubVault for Android — two ways to dub, both fully local:
  *
- * Same-Voice mode works over "Forge Link": the phone uploads the picked
- * video to the DubVault UI running on the owner's PC (same Wi-Fi,
- * started with --host 0.0.0.0), the PC does the full dub (XTTS clone,
- * music/SFX preserved), and the phone polls job stages and downloads
- * the finished MP4 back into Downloads/DubVault.
- *
- * Quick Mode (fully on-device dubbing) is NOT in this build: the card
- * is shown disabled and labelled honestly. Nothing is faked.
+ *  1. **Forge Link (Same-Voice):** the phone uploads the picked video to
+ *     the DubVault engine on the owner's PC (same Wi-Fi), the PC does
+ *     the full dub (XTTS same-voice clone, music/SFX preserved), and
+ *     the phone downloads the finished MP4 into Downloads/DubVault.
+ *  2. **Quick Mode (on-device):** the whole dub happens on the phone —
+ *     Whisper ASR + Opus-MT translation + Piper voice via sherpa-onnx /
+ *     ONNX Runtime. The voice is the target language's own phone voice,
+ *     NOT the speaker's; the UI says so, plainly, before you start.
  *
  * No cloud, no API keys, no analytics. Designed & Developed by M Nouman.
+ *
+ * UI: one design system for the whole app — Material-3-shaped dark
+ * theme derived from the DubVault seed blue, 8dp spacing grid, 16dp
+ * card radius, ≥48dp touch targets, explicit empty/loading/error
+ * states on every card.
  */
 class MainActivity : Activity() {
 
-    private val io = Executors.newSingleThreadExecutor()
+    // ---------------- design tokens (single source of truth) ----------------
+    private object T {
+        val bg = Color.parseColor("#0B0E13")
+        val surface = Color.parseColor("#14181F")
+        val surfaceHi = Color.parseColor("#1C212B")
+        val outline = Color.parseColor("#2A303C")
+        val text = Color.parseColor("#E8EAF0")
+        val textDim = Color.parseColor("#A7B0C0")
+        val textFaint = Color.parseColor("#626B7D")
+        val primary = Color.parseColor("#4F7CFF")
+        val primaryContainer = Color.parseColor("#22335C")
+        val onPrimaryContainer = Color.parseColor("#B9CCFF")
+        val success = Color.parseColor("#6BD99A")
+        val successBg = Color.parseColor("#14351F")
+        val error = Color.parseColor("#FF8A8A")
+        val errorBg = Color.parseColor("#3A1D1D")
+        val warning = Color.parseColor("#FFC46B")
+    }
 
-    private lateinit var hostInput: EditText
-    private lateinit var connStatus: TextView
+    private val io = Executors.newSingleThreadExecutor()
+    private val quickIo = Executors.newSingleThreadExecutor()
+
+    // shared
     private lateinit var videoName: TextView
+    private var videoUri: Uri? = null
+    private var videoDisplayName: String = "video.mp4"
+    private var videoSize: Long = -1
+
+    // forge link
+    private lateinit var hostInput: EditText
+    private lateinit var connChip: TextView
+    private lateinit var connStatus: TextView
     private lateinit var dubButton: Button
     private lateinit var uploadBar: ProgressBar
     private lateinit var jobCard: LinearLayout
@@ -68,14 +104,22 @@ class MainActivity : Activity() {
     private lateinit var presetSpinner: Spinner
     private lateinit var burnCheck: CheckBox
     private lateinit var modeGroup: RadioGroup
-
-    private var videoUri: Uri? = null
-    private var videoDisplayName: String = "video.mp4"
-    private var videoSize: Long = -1
     private val langChecks = LinkedHashMap<String, CheckBox>()
     private var polling = false
 
-    // code, display name, honest capability label
+    // quick mode
+    private lateinit var quickLangGroup: RadioGroup
+    private lateinit var quickModelStatus: TextView
+    private lateinit var quickDownloadBtn: Button
+    private lateinit var quickDownloadBar: ProgressBar
+    private lateinit var quickDubBtn: Button
+    private lateinit var quickStage: TextView
+    private lateinit var quickBar: ProgressBar
+    private lateinit var quickResultList: LinearLayout
+    private lateinit var quickError: TextView
+    private var quickDownloading = false
+    private var quickRunning = false
+
     private data class Lang(val code: String, val name: String, val tag: String)
     private val provenClone = listOf(
         Lang("es", "Spanish", "same-voice ✓"),
@@ -85,66 +129,115 @@ class MainActivity : Activity() {
         Lang("ar", "Arabic", "same-voice ✓"),
     )
     private val plainOnly = listOf(
-        Lang("ur", "Urdu", "plain voice only — no same-voice clone yet"),
+        Lang("ur", "Urdu", "plain voice only"),
     )
     private val availableClone = listOf(
-        Lang("de", "German", "clone components tested"),
-        Lang("it", "Italian", "clone components tested"),
-        Lang("pt", "Portuguese", "clone components tested"),
-        Lang("ru", "Russian", "clone components tested"),
-        Lang("ko", "Korean", "clone components tested"),
-        Lang("zh", "Chinese", "clone components tested"),
-        Lang("pl", "Polish", "clone components tested"),
-        Lang("nl", "Dutch", "clone components tested"),
-        Lang("cs", "Czech", "clone components tested"),
-        Lang("hu", "Hungarian", "clone components tested"),
+        Lang("de", "German", "components tested"),
+        Lang("it", "Italian", "components tested"),
+        Lang("pt", "Portuguese", "components tested"),
+        Lang("ru", "Russian", "components tested"),
+        Lang("ko", "Korean", "components tested"),
+        Lang("zh", "Chinese", "components tested"),
+        Lang("pl", "Polish", "components tested"),
+        Lang("nl", "Dutch", "components tested"),
+        Lang("cs", "Czech", "components tested"),
+        Lang("hu", "Hungarian", "components tested"),
     )
 
+    // ---------------- small view builders ----------------
+
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun rounded(color: Int, radiusDp: Int, strokeColor: Int? = null): GradientDrawable {
+        val g = GradientDrawable()
+        g.setColor(color)
+        g.cornerRadius = dp(radiusDp).toFloat()
+        if (strokeColor != null) g.setStroke(dp(1), strokeColor)
+        return g
+    }
 
     private fun card(): LinearLayout {
         val l = LinearLayout(this)
         l.orientation = LinearLayout.VERTICAL
-        l.setPadding(dp(16), dp(14), dp(16), dp(14))
-        val bg = GradientDrawable()
-        bg.setColor(Color.parseColor("#171A21"))
-        bg.cornerRadius = dp(12).toFloat()
-        bg.setStroke(dp(1), Color.parseColor("#262B36"))
-        l.background = bg
+        l.setPadding(dp(18), dp(16), dp(18), dp(16))
+        l.background = rounded(T.surface, 16, T.outline)
         val lp = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lp.setMargins(0, 0, 0, dp(12))
+        lp.setMargins(0, 0, 0, dp(14))
         l.layoutParams = lp
         return l
     }
 
-    private fun title(text: String, size: Float = 17f): TextView {
+    private fun sectionHeader(parent: LinearLayout, step: String?, titleText: String, subtitle: String? = null) {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        if (step != null) {
+            val badge = TextView(this)
+            badge.text = step
+            badge.textSize = 13f
+            badge.setTextColor(Color.WHITE)
+            badge.typeface = Typeface.DEFAULT_BOLD
+            badge.gravity = Gravity.CENTER
+            badge.background = rounded(T.primary, 10)
+            val blp = LinearLayout.LayoutParams(dp(26), dp(26))
+            blp.setMargins(0, 0, dp(10), 0)
+            badge.layoutParams = blp
+            row.addView(badge)
+        }
         val t = TextView(this)
-        t.text = text
-        t.textSize = size
-        t.setTextColor(Color.parseColor("#E8EAF0"))
+        t.text = titleText
+        t.textSize = 17f
+        t.setTextColor(T.text)
         t.typeface = Typeface.DEFAULT_BOLD
-        return t
+        row.addView(t)
+        parent.addView(row)
+        if (subtitle != null) {
+            val s = body(subtitle)
+            s.setPadding(dp(if (step != null) 36 else 0), dp(4), 0, 0)
+            parent.addView(s)
+        }
     }
 
     private fun body(text: String, size: Float = 14f): TextView {
         val t = TextView(this)
         t.text = text
         t.textSize = size
-        t.setTextColor(Color.parseColor("#9AA3B2"))
+        t.setTextColor(T.textDim)
+        t.setLineSpacing(0f, 1.15f)
         return t
+    }
+
+    private fun caption(text: String): TextView = body(text, 12.5f).apply { setTextColor(T.textFaint) }
+
+    private fun spacer(parent: LinearLayout, hDp: Int) {
+        val v = View(this)
+        v.layoutParams = LinearLayout.LayoutParams(1, dp(hDp))
+        parent.addView(v)
     }
 
     private fun primaryButton(text: String): Button {
         val b = Button(this)
         b.text = text
         b.textSize = 15f
+        b.typeface = Typeface.DEFAULT_BOLD
         b.setTextColor(Color.WHITE)
-        val bg = GradientDrawable()
-        bg.setColor(Color.parseColor("#4F7CFF"))
-        bg.cornerRadius = dp(8).toFloat()
-        b.background = bg
-        b.setPadding(0, dp(10), 0, dp(10))
+        b.background = rounded(T.primary, 12)
+        b.minHeight = dp(52)
+        val lp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.setMargins(0, dp(12), 0, 0)
+        b.layoutParams = lp
+        return b
+    }
+
+    private fun secondaryButton(text: String): Button {
+        val b = Button(this)
+        b.text = text
+        b.textSize = 14f
+        b.setTextColor(T.onPrimaryContainer)
+        b.background = rounded(T.surfaceHi, 12, T.outline)
+        b.minHeight = dp(48)
         val lp = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         lp.setMargins(0, dp(10), 0, 0)
@@ -152,134 +245,201 @@ class MainActivity : Activity() {
         return b
     }
 
-    private fun ghostButton(text: String): Button {
-        val b = Button(this)
-        b.text = text
-        b.textSize = 14f
-        b.setTextColor(Color.parseColor("#8FB0FF"))
-        val bg = GradientDrawable()
-        bg.setColor(Color.TRANSPARENT)
-        bg.cornerRadius = dp(8).toFloat()
-        bg.setStroke(dp(1), Color.parseColor("#262B36"))
-        b.background = bg
-        val lp = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-        lp.setMargins(0, dp(8), 0, 0)
-        b.layoutParams = lp
-        return b
+    private fun chip(text: String, bg: Int, fg: Int): TextView {
+        val t = TextView(this)
+        t.text = text
+        t.textSize = 11.5f
+        t.setTextColor(fg)
+        t.typeface = Typeface.DEFAULT_BOLD
+        t.setPadding(dp(8), dp(3), dp(8), dp(3))
+        t.background = rounded(bg, 8)
+        return t
     }
+
+    private fun setChip(chipView: TextView, text: String, bg: Int, fg: Int) {
+        chipView.text = text
+        chipView.setTextColor(fg)
+        chipView.background = rounded(bg, 8)
+    }
+
+    private fun styledCheck(text: String): CheckBox {
+        val cb = CheckBox(this)
+        cb.text = text
+        cb.textSize = 14.5f
+        cb.setTextColor(T.text)
+        cb.minHeight = dp(44)
+        return cb
+    }
+
+    private fun styledRadio(text: String, id: Int): RadioButton {
+        val rb = RadioButton(this)
+        rb.text = text
+        rb.id = id
+        rb.textSize = 14.5f
+        rb.setTextColor(T.text)
+        rb.minHeight = dp(44)
+        return rb
+    }
+
+    // ---------------- onCreate ----------------
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = T.bg
 
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setPadding(dp(16), dp(16), dp(16), dp(16))
+        root.setPadding(dp(20), dp(20), dp(20), dp(20))
+        root.setBackgroundColor(T.bg)
 
-        val header = TextView(this)
-        header.text = "🎙️ DubVault"
-        header.textSize = 28f
-        header.setTextColor(Color.parseColor("#E8EAF0"))
-        header.typeface = Typeface.DEFAULT_BOLD
-        root.addView(header)
-        val sub = body("Same voice, every language — dubbed on your PC, over your Wi-Fi. No cloud, no API keys.")
-        root.addView(sub)
-        val credit = body("Designed & Developed by M Nouman")
+        // ---- header ----
+        val headRow = LinearLayout(this)
+        headRow.orientation = LinearLayout.HORIZONTAL
+        headRow.gravity = Gravity.CENTER_VERTICAL
+        val logo = TextView(this)
+        logo.text = "🎙"
+        logo.textSize = 22f
+        logo.gravity = Gravity.CENTER
+        logo.background = rounded(T.primaryContainer, 12)
+        logo.layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
+        headRow.addView(logo)
+        val headTexts = LinearLayout(this)
+        headTexts.orientation = LinearLayout.VERTICAL
+        headTexts.setPadding(dp(12), 0, 0, 0)
+        val appName = TextView(this)
+        appName.text = "DubVault"
+        appName.textSize = 26f
+        appName.setTextColor(T.text)
+        appName.typeface = Typeface.DEFAULT_BOLD
+        headTexts.addView(appName)
+        headTexts.addView(caption("Your video, speaking every language — fully local."))
+        headRow.addView(headTexts)
+        root.addView(headRow)
+        val credit = caption("Designed & Developed by M Nouman")
         credit.typeface = Typeface.DEFAULT_BOLD
+        credit.setPadding(dp(58), dp(2), 0, 0)
         root.addView(credit)
+        spacer(root, 16)
 
-        // ---- Card 1: PC connection (Forge Link) ----
-        val c1 = card()
-        c1.addView(title("1 · Your PC (Forge Link)"))
-        c1.addView(body("On the PC, start DubVault with Wi-Fi access:\nui/app.py --host 0.0.0.0  — then type the PC's address here (same Wi-Fi)."))
-        hostInput = EditText(this)
-        hostInput.hint = "e.g. 192.168.1.10:8765"
-        hostInput.setTextColor(Color.parseColor("#E8EAF0"))
-        hostInput.setHintTextColor(Color.parseColor("#5A6272"))
-        hostInput.setSingleLine(true)
-        val prefs = getSharedPreferences("dubvault", MODE_PRIVATE)
-        hostInput.setText(prefs.getString("host", ""))
-        c1.addView(hostInput)
-        val testBtn = ghostButton("Test connection")
-        connStatus = body("")
-        testBtn.setOnClickListener { testConnection() }
-        c1.addView(testBtn)
-        c1.addView(connStatus)
-        root.addView(c1)
-
-        // ---- Card 2: video ----
-        val c2 = card()
-        c2.addView(title("2 · Video"))
-        val pickBtn = ghostButton("Pick a video")
+        // ---- Card: video (shared by both modes) ----
+        val cVideo = card()
+        sectionHeader(cVideo, "1", "Video", "One video, two ways to dub it — pick once, use either mode below.")
+        val pickBtn = secondaryButton("Pick a video")
         pickBtn.setOnClickListener {
             val i = Intent(Intent.ACTION_OPEN_DOCUMENT)
             i.type = "video/*"
             i.addCategory(Intent.CATEGORY_OPENABLE)
             startActivityForResult(i, 42)
         }
-        c2.addView(pickBtn)
+        cVideo.addView(pickBtn)
         videoName = body("No video picked yet.")
-        c2.addView(videoName)
-        root.addView(c2)
+        videoName.setPadding(0, dp(8), 0, 0)
+        cVideo.addView(videoName)
+        root.addView(cVideo)
 
-        // ---- Card 3: languages + mode ----
-        val c3 = card()
-        c3.addView(title("3 · Languages"))
-        c3.addView(body("Proven — full dub tested on PC:"))
-        for (l in provenClone) c3.addView(langRow(l))
-        for (l in plainOnly) c3.addView(langRow(l))
-        val availHead = body("Available — clone components tested on PC:")
-        availHead.setPadding(0, dp(8), 0, 0)
-        c3.addView(availHead)
-        for (l in availableClone) c3.addView(langRow(l))
-        c3.addView(body("Japanese is translation-only on the PC today, so it is not offered here."))
+        buildForgeCard(root)
+        buildQuickCard(root)
+
+        val about = caption("DubVault v0.2.0 · No cloud, no API keys, no analytics — " +
+            "Forge Link talks only to your own PC; Quick Mode never leaves the phone.\n" +
+            "Designed & Developed by M Nouman")
+        root.addView(about)
+
+        val scroll = ScrollView(this)
+        scroll.setBackgroundColor(T.bg)
+        scroll.addView(root)
+        setContentView(scroll)
+        refreshQuickState()
+    }
+
+    // ---------------- Forge Link card ----------------
+
+    private fun buildForgeCard(root: LinearLayout) {
+        val c = card()
+        sectionHeader(c, "2", "Same-Voice — Forge Link (PC)",
+            "Your real voice, cloned on your PC. Best quality, music & effects preserved.")
+
+        spacer(c, 10)
+        val addrRow = LinearLayout(this)
+        addrRow.orientation = LinearLayout.HORIZONTAL
+        addrRow.gravity = Gravity.CENTER_VERTICAL
+        addrRow.addView(body("PC address"))
+        val spacerView = View(this)
+        spacerView.layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+        addrRow.addView(spacerView)
+        connChip = chip("Not tested", T.surfaceHi, T.textDim)
+        addrRow.addView(connChip)
+        c.addView(addrRow)
+
+        hostInput = EditText(this)
+        hostInput.hint = "e.g. 192.168.1.10:8765"
+        hostInput.setTextColor(T.text)
+        hostInput.setHintTextColor(T.textFaint)
+        hostInput.setSingleLine(true)
+        hostInput.textSize = 15f
+        hostInput.setPadding(dp(12), dp(10), dp(12), dp(10))
+        hostInput.background = rounded(T.surfaceHi, 10, T.outline)
+        val prefs = getSharedPreferences("dubvault", MODE_PRIVATE)
+        hostInput.setText(prefs.getString("host", ""))
+        val hlp = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        hlp.setMargins(0, dp(8), 0, 0)
+        hostInput.layoutParams = hlp
+        c.addView(hostInput)
+        c.addView(caption("On the PC, start DubVault with Wi-Fi access:  ui/app.py --host 0.0.0.0  — same Wi-Fi as this phone."))
+        val testBtn = secondaryButton("Test connection")
+        testBtn.setOnClickListener { testConnection() }
+        c.addView(testBtn)
+        connStatus = body("")
+        connStatus.setPadding(0, dp(6), 0, 0)
+        c.addView(connStatus)
+
+        spacer(c, 14)
+        c.addView(body("Languages").apply { setTextColor(T.text); typeface = Typeface.DEFAULT_BOLD })
+        c.addView(caption("Proven — full dub tested end-to-end on the PC:"))
+        for (l in provenClone) c.addView(langRow(l))
+        for (l in plainOnly) c.addView(langRow(l))
+        spacer(c, 6)
+        c.addView(caption("Available — clone parts tested on the PC:"))
+        for (l in availableClone) c.addView(langRow(l))
+        c.addView(caption("Japanese is translation-only on the PC today, so it is not offered."))
+
+        spacer(c, 8)
         modeGroup = RadioGroup(this)
-        val rbClone = RadioButton(this)
-        rbClone.text = "Same-Voice clone (your voice, new language)"
-        rbClone.id = 1
-        rbClone.setTextColor(Color.parseColor("#E8EAF0"))
-        val rbPlain = RadioButton(this)
-        rbPlain.text = "Plain (native voice per language)"
-        rbPlain.id = 2
-        rbPlain.setTextColor(Color.parseColor("#E8EAF0"))
-        modeGroup.addView(rbClone)
-        modeGroup.addView(rbPlain)
+        modeGroup.addView(styledRadio("Same-Voice clone — your voice, new language", 1))
+        modeGroup.addView(styledRadio("Plain — native voice per language", 2))
         modeGroup.check(1)
-        c3.addView(modeGroup)
+        modeGroup.setOnCheckedChangeListener { _, _ -> refreshUrduNote() }
+        c.addView(modeGroup)
         urduNote = body("")
-        urduNote.setTextColor(Color.parseColor("#FFC46B"))
-        c3.addView(urduNote)
+        urduNote.setTextColor(T.warning)
+        c.addView(urduNote)
+
         val presetRow = LinearLayout(this)
         presetRow.orientation = LinearLayout.HORIZONTAL
         presetRow.gravity = Gravity.CENTER_VERTICAL
-        presetRow.addView(body("Preset:  "))
+        presetRow.addView(body("Preset  "))
         presetSpinner = Spinner(this)
         presetSpinner.adapter = ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item,
             listOf("Original", "YouTube", "Shorts / Reels (9:16)"))
         presetRow.addView(presetSpinner)
-        c3.addView(presetRow)
-        burnCheck = CheckBox(this)
-        burnCheck.text = "Burn captions into the video"
-        burnCheck.setTextColor(Color.parseColor("#E8EAF0"))
-        c3.addView(burnCheck)
-        root.addView(c3)
+        c.addView(presetRow)
+        burnCheck = styledCheck("Burn captions into the video")
+        c.addView(burnCheck)
 
-        // ---- Card 4: run ----
-        val c4 = card()
-        c4.addView(title("4 · Dub it"))
         dubButton = primaryButton("Send to PC & dub")
         dubButton.setOnClickListener { startJob() }
-        c4.addView(dubButton)
+        c.addView(dubButton)
         uploadBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         uploadBar.max = 100
         uploadBar.visibility = View.GONE
-        c4.addView(uploadBar)
-        root.addView(c4)
+        c.addView(uploadBar)
+        root.addView(c)
 
-        // ---- Job status card ----
+        // ---- job status card ----
         jobCard = card()
-        jobCard.addView(title("Job on PC"))
+        sectionHeader(jobCard, null, "Job on PC")
         jobStatus = body("Idle.")
         jobCard.addView(jobStatus)
         stageList = LinearLayout(this)
@@ -289,37 +449,23 @@ class MainActivity : Activity() {
         resultList.orientation = LinearLayout.VERTICAL
         jobCard.addView(resultList)
         errorText = body("")
-        errorText.setTextColor(Color.parseColor("#FF8A8A"))
+        errorText.setTextColor(T.error)
         jobCard.addView(errorText)
         jobCard.visibility = View.GONE
         root.addView(jobCard)
-
-        // ---- Quick Mode (honest, disabled) ----
-        val c5 = card()
-        c5.addView(title("Quick Mode (on-device)"))
-        c5.addView(body("Dub short clips right on the phone, no PC. The on-device engine is not in this build yet — nothing is faked, the button stays off until it is real."))
-        val q = ghostButton("Quick Mode — coming in the next build")
-        q.isEnabled = false
-        q.alpha = 0.45f
-        c5.addView(q)
-        root.addView(c5)
-
-        val about = body("DubVault v0.1.0 · Fully local: your video goes only to your own PC on your Wi-Fi.\nDesigned & Developed by M Nouman")
-        root.addView(about)
-
-        val scroll = ScrollView(this)
-        scroll.addView(root)
-        setContentView(scroll)
     }
 
-    private fun langRow(l: Lang): CheckBox {
-        val cb = CheckBox(this)
-        cb.text = "${l.name} — ${l.tag}"
-        cb.setTextColor(Color.parseColor("#E8EAF0"))
-        cb.textSize = 14f
+    private fun langRow(l: Lang): View {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        val cb = styledCheck(l.name)
+        cb.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         cb.setOnCheckedChangeListener { _, _ -> refreshUrduNote() }
         langChecks[l.code] = cb
-        return cb
+        row.addView(cb)
+        row.addView(chip(l.tag, T.primaryContainer, T.onPrimaryContainer))
+        return row
     }
 
     private fun refreshUrduNote() {
@@ -329,6 +475,160 @@ class MainActivity : Activity() {
             "Note: Urdu has no same-voice clone yet — the PC will use Urdu's plain native voice for it."
         else ""
     }
+
+    // ---------------- Quick Mode card ----------------
+
+    private fun buildQuickCard(root: LinearLayout) {
+        val c = card()
+        sectionHeader(c, "3", "Quick Mode — dub on this phone",
+            "No PC needed. The phone transcribes, translates and speaks the dub itself, " +
+            "in the language's own phone voice — not the speaker's voice. For the speaker's " +
+            "real voice, use Forge Link above.")
+        spacer(c, 6)
+        c.addView(body("How it sounds: the original audio is turned down under each dubbed " +
+            "line (not removed), so music and effects stay — lowered, not separated. " +
+            "Clips up to 2½ minutes, English speech."))
+        spacer(c, 8)
+
+        quickLangGroup = RadioGroup(this)
+        quickLangGroup.orientation = RadioGroup.HORIZONTAL
+        val rbEs = styledRadio("Spanish", 11)
+        val rbHi = styledRadio("Hindi", 12)
+        quickLangGroup.addView(rbEs)
+        quickLangGroup.addView(rbHi)
+        quickLangGroup.check(11)
+        quickLangGroup.setOnCheckedChangeListener { _, _ -> refreshQuickState() }
+        c.addView(quickLangGroup)
+
+        quickModelStatus = body("")
+        c.addView(quickModelStatus)
+        quickDownloadBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        quickDownloadBar.max = 100
+        quickDownloadBar.visibility = View.GONE
+        c.addView(quickDownloadBar)
+        quickDownloadBtn = secondaryButton("Download models")
+        quickDownloadBtn.setOnClickListener { startModelDownload() }
+        c.addView(quickDownloadBtn)
+
+        quickDubBtn = primaryButton("Dub on this phone")
+        quickDubBtn.setOnClickListener { startQuickDub() }
+        c.addView(quickDubBtn)
+        quickBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
+        quickBar.max = 100
+        quickBar.visibility = View.GONE
+        c.addView(quickBar)
+        quickStage = body("")
+        c.addView(quickStage)
+        quickResultList = LinearLayout(this)
+        quickResultList.orientation = LinearLayout.VERTICAL
+        c.addView(quickResultList)
+        quickError = body("")
+        quickError.setTextColor(T.error)
+        c.addView(quickError)
+        spacer(c, 6)
+        c.addView(caption("Urdu is not in Quick Mode yet: no proven offline English→Urdu " +
+            "translation model exists to ship honestly. Forge Link dubs Urdu on the PC today."))
+        root.addView(c)
+    }
+
+    private fun quickPack(): QuickModels.LangPack =
+        QuickModels.lang(if (quickLangGroup.checkedRadioButtonId == 12) "hi" else "es")
+
+    private fun refreshQuickState() {
+        if (!::quickModelStatus.isInitialized) return
+        val pack = quickPack()
+        val ready = QuickModels.ready(this, pack)
+        val sharedReady = QuickModels.sharedReady(this)
+        val needBytes = (if (sharedReady) 0 else QuickModels.sharedBytes) +
+            if (QuickModels.langReady(this, pack)) 0 else pack.totalBytes
+        quickModelStatus.text = when {
+            ready -> "✅ Models ready on this phone — ${pack.displayName} Quick Mode can run offline."
+            quickDownloading -> "Downloading models…"
+            else -> "One-time model download for ${pack.displayName}: " +
+                "${QuickModels.mb(needBytes)} (shared speech pack " +
+                "${QuickModels.mb(QuickModels.sharedBytes)} + ${pack.displayName} " +
+                "${QuickModels.mb(pack.totalBytes)}). Wi-Fi recommended; " +
+                "models are stored on the phone and work offline afterwards."
+        }
+        quickDownloadBtn.visibility = if (ready || quickDownloading) View.GONE else View.VISIBLE
+        quickDubBtn.isEnabled = ready && !quickRunning && videoUri != null
+        quickDubBtn.alpha = if (quickDubBtn.isEnabled) 1f else 0.45f
+    }
+
+    private fun startModelDownload() {
+        val pack = quickPack()
+        quickDownloading = true
+        quickError.text = ""
+        quickDownloadBar.visibility = View.VISIBLE
+        quickDownloadBar.progress = 0
+        refreshQuickState()
+        quickIo.execute {
+            try {
+                QuickModels.download(this, pack) { done, total ->
+                    runOnUiThread {
+                        if (total > 0) quickDownloadBar.progress = (done * 100 / total).toInt()
+                        quickModelStatus.text = "Downloading models… ${QuickModels.mb(done)} of ${QuickModels.mb(total)}"
+                    }
+                }
+                runOnUiThread {
+                    quickDownloading = false
+                    quickDownloadBar.visibility = View.GONE
+                    toast("Models ready — ${pack.displayName} Quick Mode is unlocked.")
+                    refreshQuickState()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    quickDownloading = false
+                    quickDownloadBar.visibility = View.GONE
+                    quickError.text = "Model download failed: ${e.message}\nCheck the internet connection and try again — completed files are kept."
+                    refreshQuickState()
+                }
+            }
+        }
+    }
+
+    private fun startQuickDub() {
+        val uri = videoUri
+        if (uri == null) { toast("Pick a video first (card 1)."); return }
+        val pack = quickPack()
+        quickRunning = true
+        quickError.text = ""
+        quickResultList.removeAllViews()
+        quickBar.visibility = View.VISIBLE
+        quickBar.progress = 0
+        quickStage.text = "Starting…"
+        refreshQuickState()
+        quickIo.execute {
+            try {
+                val out = QuickDub(this).run(uri, pack,
+                    onStage = { s -> runOnUiThread { quickStage.text = s } },
+                    onProgress = { p -> runOnUiThread { quickBar.progress = p } })
+                val name = "DubVault_${pack.code.uppercase()}_quick_" +
+                    videoDisplayName.substringBeforeLast('.') + ".mp4"
+                val savedUri = out.inputStream().use { saveStreamToDownloads(name, it) }
+                out.delete()
+                runOnUiThread {
+                    quickRunning = false
+                    quickBar.visibility = View.GONE
+                    quickStage.text = "✅ Done — saved to Downloads/DubVault"
+                    val open = secondaryButton("▶️ Open $name")
+                    open.setOnClickListener { openVideo(savedUri) }
+                    quickResultList.addView(open)
+                    refreshQuickState()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    quickRunning = false
+                    quickBar.visibility = View.GONE
+                    quickStage.text = ""
+                    quickError.text = "Quick Mode stopped: ${e.message}"
+                    refreshQuickState()
+                }
+            }
+        }
+    }
+
+    // ---------------- video picking ----------------
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -353,8 +653,11 @@ class MainActivity : Activity() {
             videoDisplayName = name
             videoSize = size
             videoName.text = if (size > 0) "Picked: $name (${size / 1024} KB)" else "Picked: $name"
+            refreshQuickState()
         }
     }
+
+    // ---------------- Forge Link flow ----------------
 
     private fun baseUrl(): String? {
         var h = hostInput.text.toString().trim()
@@ -372,11 +675,14 @@ class MainActivity : Activity() {
         val base = baseUrl()
         if (base == null) {
             connStatus.text = "Type the PC address first (e.g. 192.168.1.10:8765)."
+            setChip(connChip, "No address", T.errorBg, T.error)
             return
         }
         saveHost()
         connStatus.text = "Checking…"
+        setChip(connChip, "Checking…", T.surfaceHi, T.textDim)
         io.execute {
+            var ok = false
             val msg = try {
                 val conn = URL("$base/api/ping").openConnection() as HttpURLConnection
                 conn.connectTimeout = 5000
@@ -384,17 +690,20 @@ class MainActivity : Activity() {
                 val code = conn.responseCode
                 val txt = BufferedReader(InputStreamReader(
                     if (code in 200..299) conn.inputStream else conn.errorStream)).readText()
-                if (code == 200 && txt.contains("DubVault"))
-                    "✅ Connected — DubVault PC is reachable."
-                else "PC answered (HTTP $code) but it does not look like DubVault."
+                if (code == 200 && txt.contains("DubVault")) {
+                    ok = true
+                    "DubVault PC is reachable at $base."
+                } else "PC answered (HTTP $code) but it does not look like DubVault."
             } catch (e: Exception) {
-                "❌ Cannot reach the PC. Check: same Wi-Fi, PC address is right, and DubVault is running on the PC with --host 0.0.0.0. (${e.javaClass.simpleName})"
+                "Cannot reach the PC. Check: same Wi-Fi, the address is right, and DubVault is running on the PC with --host 0.0.0.0. (${e.javaClass.simpleName})"
             }
-            runOnUiThread { connStatus.text = msg }
+            runOnUiThread {
+                connStatus.text = msg
+                if (ok) setChip(connChip, "● Connected", T.successBg, T.success)
+                else setChip(connChip, "● Can't reach PC", T.errorBg, T.error)
+            }
         }
     }
-
-    // ---------- Forge Link job flow ----------
 
     private fun startJob() {
         val base = baseUrl()
@@ -402,7 +711,7 @@ class MainActivity : Activity() {
         val langs = langChecks.filterValues { it.isChecked }.keys.toList()
         when {
             base == null -> { toast("Type the PC address first."); return }
-            uri == null -> { toast("Pick a video first."); return }
+            uri == null -> { toast("Pick a video first (card 1)."); return }
             langs.isEmpty() -> { toast("Tick at least one language."); return }
         }
         saveHost()
@@ -494,8 +803,6 @@ class MainActivity : Activity() {
 
     private fun estimateMultipartSize(boundary: String, langs: List<String>,
                                       mode: String, preset: String, burn: Boolean): Long {
-        // Fixed-length mode needs the exact byte count; compute the same
-        // framing uploadVideo writes. Video bytes dominate.
         var total = 0L
         fun fieldSize(name: String, value: String): Long =
             ("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n")
@@ -536,9 +843,8 @@ class MainActivity : Activity() {
                         if (stages != null) {
                             for (i in 0 until stages.length()) {
                                 val s = stages.getJSONObject(i)
-                                val line = body(
-                                    (if (s.optBoolean("ok")) "✅ " else "⚠️ ") + s.optString("name"))
-                                stageList.addView(line)
+                                stageList.addView(body(
+                                    (if (s.optBoolean("ok")) "✅ " else "⚠️ ") + s.optString("name")))
                             }
                         }
                         jobStatus.text = when (status) {
@@ -559,7 +865,7 @@ class MainActivity : Activity() {
                                 val f = files.getJSONObject(i)
                                 val path = f.getString("path")
                                 if (path.endsWith(".mp4")) {
-                                    val b = ghostButton("⬇️ Download $path")
+                                    val b = secondaryButton("⬇️ Download $path")
                                     b.setOnClickListener { downloadResult(base, f.getString("url"), path) }
                                     resultList.addView(b)
                                 } else {
@@ -598,18 +904,11 @@ class MainActivity : Activity() {
                 conn.readTimeout = 120000
                 val code = conn.responseCode
                 if (code != 200) throw IllegalStateException("HTTP $code")
-                val uri = saveToDownloads(name, conn)
+                val uri = conn.inputStream.use { saveStreamToDownloads(name, it) }
                 runOnUiThread {
                     toast("Saved to Downloads/DubVault")
-                    val open = ghostButton("▶️ Open $name")
-                    open.setOnClickListener {
-                        val i = Intent(Intent.ACTION_VIEW)
-                        i.setDataAndType(uri, "video/mp4")
-                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        try { startActivity(i) } catch (e: Exception) {
-                            toast("No video player found — find it in Downloads/DubVault.")
-                        }
-                    }
+                    val open = secondaryButton("▶️ Open $name")
+                    open.setOnClickListener { openVideo(uri) }
                     resultList.addView(open)
                 }
             } catch (e: Exception) {
@@ -618,10 +917,18 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Save the stream into Downloads/DubVault via MediaStore (API 29+).
-     *  Older devices fall back to the app folder and return its file uri. */
-    private fun saveToDownloads(name: String, conn: HttpURLConnection): Uri {
-        val input = conn.inputStream
+    private fun openVideo(uri: Uri) {
+        val i = Intent(Intent.ACTION_VIEW)
+        i.setDataAndType(uri, "video/mp4")
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try { startActivity(i) } catch (e: Exception) {
+            toast("No video player found — find it in Downloads/DubVault.")
+        }
+    }
+
+    /** Save a stream into Downloads/DubVault via MediaStore (API 29+);
+     *  older devices fall back to the app folder. */
+    private fun saveStreamToDownloads(name: String, input: InputStream): Uri {
         if (Build.VERSION.SDK_INT >= 29) {
             val values = ContentValues().apply {
                 put(MediaStore.Downloads.DISPLAY_NAME, name)
@@ -637,18 +944,16 @@ class MainActivity : Activity() {
                 ?: throw IllegalStateException("cannot open Downloads file")
             input.copyTo(out)
             out.close()
-            input.close()
             values.clear()
             values.put(MediaStore.Downloads.IS_PENDING, 0)
             contentResolver.update(uri, values, null, null)
             return uri
         }
         val dir = getExternalFilesDir(Environment.DIRECTORY_MOVIES)
-        val f = java.io.File(dir, name)
+        val f = File(dir, name)
         val out = java.io.FileOutputStream(f)
         input.copyTo(out)
         out.close()
-        input.close()
         return Uri.fromFile(f)
     }
 
