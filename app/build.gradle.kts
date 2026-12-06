@@ -31,19 +31,18 @@ if (!sherpaAar.exists()) {
 }
 
 // ---------------------------------------------------------------------------
-// Brand fonts: BISECT 4 - Space Grotesk decode half only (Inter half
-// removed) to isolate the CI failure inside the decode block.
+// Brand fonts: BISECT 5 - Space Grotesk decode, but write the TTF to
+// build/fonttest/ instead of src/main/assets/fonts/. Splits "decode
+// ops throw" vs "TTF in assets breaks a task".
 // ---------------------------------------------------------------------------
 val fontAssetsDir = layout.projectDirectory.dir("src/main/assets/fonts").asFile
 val sgB64 = layout.projectDirectory.file("fontdata/space_grotesk.b64").asFile
-val sgOutFile = java.io.File(fontAssetsDir, "space_grotesk.ttf")
-if (sgOutFile.length() < 10_000L) {
-    fontAssetsDir.mkdirs()
-    val sgBytes = java.util.Base64.getMimeDecoder().decode(sgB64.readText())
-    sgOutFile.writeBytes(sgBytes)
-    println("brandFont space_grotesk.ttf decoded: ${sgOutFile.length()} bytes")
-    if (sgOutFile.length() < 10_000L) throw GradleException("Space Grotesk decode failed")
-}
+val sgBytes = java.util.Base64.getMimeDecoder().decode(sgB64.readText())
+val sgTestDir = layout.buildDirectory.dir("fonttest").get().asFile
+sgTestDir.mkdirs()
+val sgTestFile = java.io.File(sgTestDir, "space_grotesk.ttf")
+sgTestFile.writeBytes(sgBytes)
+println("bisect5: decoded ${sgBytes.size} bytes, wrote ${sgTestFile.length()} to build/fonttest")
 
 android {
     namespace = "com.nouman.dubvault"
