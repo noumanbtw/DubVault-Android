@@ -32,59 +32,41 @@ if (!sherpaAar.exists()) {
 
 // ---------------------------------------------------------------------------
 // Brand fonts (Phase 11): v0.3.0 fetched the TTFs at RUNTIME and the
-// owner never saw a change. Now they are fetched at BUILD TIME into
-// src/main/assets/fonts/, so the TTFs are inside the APK and apply on
-// first launch. (assets/fonts/*.ttf is gitignored: binaries never
-// travel through the repo.)
+// owner never saw a change. Now the TTFs are INSIDE the APK (decoded
+// into src/main/assets/fonts/ at build time) and apply on first
+// launch. (assets/fonts/*.ttf is gitignored: binaries never travel
+// through the repo as binaries.)
 //
-// Phase 11b: earlier versions of this block failed every CI run in
-// ~30 s. One proven bug: redeclaring the sherpa block's top-level
-// val proc / out / code names is a Kotlin script compile error, so
-// every name below is unique. Downloads try several font hosts and
-// only fail the build if ALL of them fail.
+// Phase 11b: every curl-based version of this fetch failed CI in
+// ~30 s (runs #109-#115) while the no-fetch bisect (#112) was green -
+// the CI runner cannot reach the font hosts. The fonts now travel
+// WITH the repo as base64 text (app/fontdata/*.b64, static weights
+// from Google Fonts: Space Grotesk 700 + Inter 400, both OFL) and
+// are decoded during script evaluation. No network involved.
 // ---------------------------------------------------------------------------
 val fontAssetsDir = layout.projectDirectory.dir("src/main/assets/fonts").asFile
 
-val sgFile = java.io.File(fontAssetsDir, "space_grotesk.ttf")
-if (!sgFile.exists() || sgFile.length() < 10_000L) {
+val sgB64 = layout.projectDirectory.file("fontdata/space_grotesk.b64").asFile
+val sgOutFile = java.io.File(fontAssetsDir, "space_grotesk.ttf")
+if (sgOutFile.length() < 10_000L) {
     fontAssetsDir.mkdirs()
-    val sgUrls = listOf(
-        "https://fonts.gstatic.com/s/spacegrotesk/v22/V8mQoQDjQSkFtoMM3T6r8E7mF71Q-gOoraIAEj4PVksj.ttf",
-        "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
-        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf"
-    )
-    var sgOk = false
-    for (sgUrl in sgUrls) {
-        val sgProc = ProcessBuilder(
-            "curl", "-sfL", "--retry", "2", "-o", sgFile.absolutePath, sgUrl
-        ).redirectErrorStream(true).start()
-        sgProc.inputStream.readBytes()
-        val sgCode = sgProc.waitFor()
-        println("fetchSpaceGrotesk $sgUrl: curl exit=$sgCode size=${sgFile.length()}")
-        if (sgCode == 0 && sgFile.length() >= 10_000L) { sgOk = true; break }
-    }
-    if (!sgOk) throw GradleException("Space Grotesk download failed on all hosts")
+    val sgBytes = java.util.Base64.getMimeDecoder().decode(sgB64.readText())
+    sgOutFile.writeBytes(sgBytes)
+    println("brandFont space_grotesk.ttf decoded: ${sgOutFile.length()} bytes")
+    if (sgOutFile.length() < 10_000L) throw GradleException("Space Grotesk decode failed")
 }
 
-val inFile = java.io.File(fontAssetsDir, "inter.ttf")
-if (!inFile.exists() || inFile.length() < 10_000L) {
+val inOutFile = java.io.File(fontAssetsDir, "inter.ttf")
+if (inOutFile.length() < 10_000L) {
     fontAssetsDir.mkdirs()
-    val inUrls = listOf(
-        "https://fonts.gstatic.com/s/inter/v20/UcCO3FwrK3iLTeHuS_nVMrMxCp50SjIw2boKoduKmMEVuLyfMZg.ttf",
-        "https://raw.githubusercontent.com/google/fonts/main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf",
-        "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/inter/Inter%5Bopsz%2Cwght%5D.ttf"
-    )
-    var inOk = false
-    for (inUrl in inUrls) {
-        val inProc = ProcessBuilder(
-            "curl", "-sfL", "--retry", "2", "-o", inFile.absolutePath, inUrl
-        ).redirectErrorStream(true).start()
-        inProc.inputStream.readBytes()
-        val inCode = inProc.waitFor()
-        println("fetchInter $inUrl: curl exit=$inCode size=${inFile.length()}")
-        if (inCode == 0 && inFile.length() >= 10_000L) { inOk = true; break }
+    val inText = StringBuilder()
+    for (inPart in 1..4) {
+        inText.append(layout.projectDirectory.file("fontdata/inter_part$inPart.b64").asFile.readText())
     }
-    if (!inOk) throw GradleException("Inter download failed on all hosts")
+    val inBytes = java.util.Base64.getMimeDecoder().decode(inText.toString())
+    inOutFile.writeBytes(inBytes)
+    println("brandFont inter.ttf decoded: ${inOutFile.length()} bytes")
+    if (inOutFile.length() < 10_000L) throw GradleException("Inter decode failed")
 }
 
 android {
