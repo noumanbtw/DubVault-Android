@@ -7,14 +7,6 @@ android {
     namespace = "com.nouman.musedesk"
     compileSdk = 35
 
-    // Route B (2026-12-22): this repo formerly built DubVault Android. Its
-    // sources are stubbed out in-tree (snapshot pushes cannot delete files);
-    // exclude the retired package from compilation as a safety net.
-    sourceSets {
-        getByName("main") { java.exclude("**/com/nouman/dubvault/**") }
-        getByName("test") { java.exclude("**/com/nouman/dubvault/**") }
-    }
-
     defaultConfig {
         applicationId = "com.nouman.musedesk"
         minSdk = 26
