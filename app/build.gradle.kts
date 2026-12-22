@@ -3,61 +3,33 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// ---------------------------------------------------------------------------
-// sherpa-onnx Android AAR: k2-fsa publishes no Maven artifact, only a GitHub
-// release AAR. It is fetched (not committed) so the repo stays light — the
-// same pattern other sherpa-onnx Android apps use. Pinned version.
-// ---------------------------------------------------------------------------
-val sherpaVersion = "1.13.5"
-val sherpaAar = layout.projectDirectory.file("libs/sherpa-onnx-$sherpaVersion.aar").asFile
-// The AAR must exist BEFORE AGP configures the module: AGP inspects local
-// .aar dependencies during configuration, so a preBuild task is too late.
-// Download it during script evaluation when missing (pinned version).
-if (!sherpaAar.exists()) {
-    sherpaAar.parentFile.mkdirs()
-    val sherpaUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/" +
-        "v$sherpaVersion/sherpa-onnx-$sherpaVersion.aar"
-    // curl is present on every CI runner and on the dev box; the JVM's own
-    // HTTPS stack proved unreliable behind some proxies.
-    val proc = ProcessBuilder(
-        "curl", "-fL", "--retry", "3", "-o", sherpaAar.absolutePath, sherpaUrl
-    ).redirectErrorStream(true).start()
-    val out = proc.inputStream.readBytes().toString(Charsets.UTF_8)
-    val code = proc.waitFor()
-    println("fetchSherpaOnnx: curl exit=$code size=${sherpaAar.length()}")
-    if (code != 0 || sherpaAar.length() < 1_000_000L) {
-        throw GradleException("sherpa-onnx AAR download failed (curl exit $code): $out")
-    }
-}
-
 android {
-    namespace = "com.nouman.dubvault"
+    namespace = "com.nouman.musedesk"
     compileSdk = 35
 
+    // Route B (2026-12-22): this repo formerly built DubVault Android. Its
+    // sources are stubbed out in-tree (snapshot pushes cannot delete files);
+    // exclude the retired package from compilation as a safety net.
+    sourceSets {
+        getByName("main") { java.exclude("**/com/nouman/dubvault/**") }
+        getByName("test") { java.exclude("**/com/nouman/dubvault/**") }
+    }
+
     defaultConfig {
-        applicationId = "com.nouman.dubvault"
+        applicationId = "com.nouman.musedesk"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "0.4.2"
-
-        // Phones only: drop the x86/x86_64 native libs from the sherpa-onnx
-        // and onnxruntime AARs so the APK stays as small as possible.
-        // NOTE (Phase 11): the FFmpegKit AAR ships arm64-v8a + x86_64
-        // only, so arm64-v8a is where FFmpeg extraction works; the
-        // armeabi-v7a slice keeps the legacy MediaCodec fallback.
-        ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-        }
+        versionCode = 1
+        versionName = "0.1.0"
     }
 
     buildTypes {
         release {
+            // No signing config lives in this repo on purpose: CI builds an
+            // unsigned APK which is signed afterwards with the owner's
+            // stable keystore (same route as DubVault).
             isMinifyEnabled = false
-            // No signing config in the repo: CI builds an unsigned release
-            // APK and it is signed locally with the one stable DubVault
-            // keystore (kept outside the repo). Same key every build, so
-            // updates install over the top — no uninstall needed.
+            isShrinkResources = false
         }
     }
 
@@ -67,22 +39,15 @@ android {
     }
 
     packaging {
-        jniLibs {
-            // Native libs are extracted at install time; sherpa-onnx expects
-            // its .so files in the extracted native lib dir.
-            useLegacyPackaging = true
-            // sherpa-onnx and onnxruntime-android each ship a
-            // libonnxruntime.so. They are the same library (sherpa-onnx
-            // 1.13.x builds against the onnxruntime 1.24.x C API that the
-            // Maven artifact below provides); keep one copy.
-            pickFirsts += listOf("lib/arm64-v8a/libonnxruntime.so", "lib/armeabi-v7a/libonnxruntime.so", "lib/x86/libonnxruntime.so", "lib/x86_64/libonnxruntime.so")
-            // Phase 11: FFmpegKit also ships a libc++_shared.so (and so
-            // does sherpa-onnx) — keep one copy per ABI.
-            pickFirsts += listOf("lib/arm64-v8a/libc++_shared.so", "lib/armeabi-v7a/libc++_shared.so", "lib/x86_64/libc++_shared.so")
-            // All native libs here are prebuilt release libraries from the
-            // sherpa-onnx / onnxruntime AARs. Keeping their debug symbols
-            // means AGP never needs an NDK just to strip them.
-            keepDebugSymbols += listOf("**/*.so")
+        resources {
+            excludes += setOf(
+                "META-INF/DEPENDENCIES",
+                "META-INF/LICENSE",
+                "META-INF/LICENSE.txt",
+                "META-INF/NOTICE",
+                "META-INF/NOTICE.txt",
+                "META-INF/*.kotlin_module"
+            )
         }
     }
 }
@@ -94,16 +59,9 @@ kotlin {
 }
 
 dependencies {
-    // Quick Mode on-device engines. Everything is open-source and runs
-    // fully offline after the one-time model download. No cloud, no API
-    // keys, no Gemini, no analytics.
-    implementation(files("libs/sherpa-onnx-$sherpaVersion.aar")) // ASR (Whisper) + Piper TTS (VAD deleted in Phase 13 — FFmpeg silencedetect replaced it)
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.24.3") // Opus-MT translation
-    implementation("org.apache.commons:commons-compress:1.27.1") // tar.bz2 model packs (Piper voices)
-    // Phase 11: FFmpeg for probe/extract/mux — arthenica retired
-    // FFmpegKit in 2025; this is the maintained drop-in fork (same
-    // com.arthenica.ffmpegkit API), published on Maven Central, LGPL.
-    // Full build = every codec social apps use (HEVC, AV1, Opus…).
-    implementation("dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.7")
-    implementation("com.arthenica:smart-exception-java:0.2.1") // FFmpegKit runtime dep (fork POM omits it)
+    // AndroidX WebKit: multi-profile WebView (ProfileStore) — the Android
+    // equivalent of muse-desk's isolated Electron session partitions.
+    implementation("androidx.webkit:webkit:1.12.1")
+
+    testImplementation("junit:junit:4.13.2")
 }

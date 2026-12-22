@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Warm Folio base theme (from muse-desk DESIGN.md). The UI is built
+     programmatically and re-colours itself for light/dark; this theme only
+     provides the window chrome before the first frame is drawn. -->
+<resources>
+    <style name="Theme.MuseDesk" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#F5EFE1</item>
+        <item name="android:statusBarColor">#F5EFE1</item>
+        <item name="android:navigationBarColor">#F5EFE1</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#2F5D46</item>
+    </style>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MuseDesk launcher foreground: stacked folio pages with a ribbon bookmark,
+     drawn as vector art in the Warm Folio palette (original artwork for the
+     Android build; no assets copied from muse-desk). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- back sheet (sage) -->
+    <path
+        android:fillColor="#AFC0A9"
+        android:pathData="M44,24 L74,24 Q78,24 78,28 L78,70 Q78,74 74,74 L44,74 Q40,74 40,70 L40,28 Q40,24 44,24 Z" />
+
+    <!-- front page (ivory) -->
+    <path
+        android:fillColor="#FBF6EC"
+        android:pathData="M34,30 L68,30 Q72,30 72,34 L72,76 Q72,80 68,80 L34,80 Q30,80 30,76 L30,34 Q30,30 34,30 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34,30 L68,30 Q72,30 72,34 L72,76 Q72,80 68,80 L34,80 Q30,80 30,76 L30,34 Q30,30 34,30 Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#D8CBA8" />
+
+    <!-- ribbon bookmark (forest green) -->
+    <path
+        android:fillColor="#2F5D46"
+        android:pathData="M58,30 L66,30 L66,54 L62,49.5 L58,54 Z" />
+
+    <!-- ink lines -->
+    <path
+        android:fillColor="#2F5D46"
+        android:pathData="M37,43 L52,43 Q53.5,43 53.5,44.5 Q53.5,46 52,46 L37,46 Q35.5,46 35.5,44.5 Q35.5,43 37,43 Z" />
+    <path
+        android:fillColor="#9A9488"
+        android:pathData="M37,52 L54,52 Q55.5,52 55.5,53.5 Q55.5,55 54,55 L37,55 Q35.5,55 35.5,53.5 Q35.5,52 37,52 Z" />
+    <path
+        android:fillColor="#9A9488"
+        android:pathData="M37,61 L48,61 Q49.5,61 49.5,62.5 Q49.5,64 48,64 L37,64 Q35.5,64 35.5,62.5 Q35.5,61 37,61 Z" />
+</vector>
