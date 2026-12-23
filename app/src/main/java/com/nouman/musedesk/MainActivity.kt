@@ -8,17 +8,20 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
-import android.graphics.Typeface
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.PermissionRequest
@@ -26,17 +29,23 @@ import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
+import android.widget.Switch
+import android.widget.TextView
 import android.widget.Toast
 import com.nouman.musedesk.model.ACCOUNT_COLORS
 import com.nouman.musedesk.model.Account
 import com.nouman.musedesk.model.AccountStore
+import com.nouman.musedesk.model.Broadcast
 import com.nouman.musedesk.model.PresetCategory
+import com.nouman.musedesk.model.ProxyPolicy
+import com.nouman.musedesk.model.ProxyType
 import com.nouman.musedesk.model.URL_PRESETS
 import com.nouman.musedesk.model.UaMode
 import com.nouman.musedesk.model.UrlPreset
@@ -65,10 +74,15 @@ import java.io.File
  * Each account lives in its own isolated WebView profile (cookies/storage),
  * exactly like muse-desk's Electron session partitions on desktop. The owner
  * signs into each of his own accounts himself inside that account's WebView;
- * this app never asks for, stores, or transmits credentials.
+ * this app never asks for, stores, or transmits site credentials.
  *
- * Single-activity, programmatic Warm Folio UI. Screens: account home,
- * account WebView (with instant switcher bar), add/edit account, about.
+ * v0.2.0: blank-page hardening + diagnostics, working edit/rename,
+ * per-account proxy (applied while the account is active — Android's proxy
+ * override is app-wide), Prompt Broadcast to 2–5 accounts, split view.
+ * There is no multi-account group voice/video call to embed; broadcast +
+ * split are the real equivalents (see About).
+ *
+ * Single-activity, programmatic Warm Folio UI.
  */
 class MainActivity : Activity(), WebEngine.Host {
 
@@ -76,16 +90,17 @@ class MainActivity : Activity(), WebEngine.Host {
     private val accounts = ArrayList<Account>()
     private lateinit var palette: Palette
     private lateinit var root: FrameLayout
+    private val handler = Handler(Looper.getMainLooper())
 
-    private enum class Screen { HOME, ACCOUNT, ADD_EDIT, ABOUT }
+    private enum class Screen { HOME, ACCOUNT, ADD_EDIT, ABOUT, BROADCAST, SPLIT }
     private var screen = Screen.HOME
     private var currentAccountId: String? = null
 
     // Account-screen chrome refs (rebuilt per show)
     private var progressBar: ProgressBar? = null
     private var errorBanner: LinearLayout? = null
-    private var errorText: android.widget.TextView? = null
-    private var subtitleView: android.widget.TextView? = null
+    private var errorText: TextView? = null
+    private var subtitleView: TextView? = null
 
     // Popup (OAuth) overlay
     private var popupOverlay: FrameLayout? = null
@@ -95,11 +110,62 @@ class MainActivity : Activity(), WebEngine.Host {
     private var fileCallback: ValueCallback<Array<Uri>?>? = null
     private var pendingPermission: PermissionRequest? = null
 
-    // Add/edit form state
+    // Add/edit form state — one holder so rebuilds never lose typed text.
+    private class FormState {
+        var name: String = ""
+        var url: String = ""
+        var preset: UrlPreset? = null
+        var color: String = Account.DEFAULT_COLOR
+        var uaMode: UaMode = UaMode.AUTO
+        var proxyEnabled: Boolean = false
+        var proxyType: ProxyType = ProxyType.HTTP
+        var proxyHost: String = ""
+        var proxyPort: String = ""
+        var proxyUsername: String = ""
+        var proxyPassword: String = ""
+    }
     private var editingAccount: Account? = null
-    private var formPreset: UrlPreset? = null
-    private var formColor: String = Account.DEFAULT_COLOR
-    private var formUaMode: UaMode = UaMode.AUTO
+    private var form = FormState()
+    // Live field refs for harvesting before a rebuild.
+    private var fName: EditText? = null
+    private var fUrl: EditText? = null
+    private var fProxyHost: EditText? = null
+    private var fProxyPort: EditText? = null
+    private var fProxyUser: EditText? = null
+    private var fProxyPass: EditText? = null
+
+    // Broadcast state
+    private val broadcastSelected = LinkedHashSet<String>()
+    private var broadcastMessage: String = ""
+    private val broadcastResults = LinkedHashMap<String, String>()
+    private var broadcastSending = false
+    private var broadcastStatusView: TextView? = null
+
+    // Split state
+    private var splitTopId: String? = null
+    private var splitBottomId: String? = null
+    private var splitRatio = 0.5f
+
+    // Blank-page watchdog
+    private val watchdog = object : Runnable {
+        override fun run() {
+            if (screen != Screen.ACCOUNT) return
+            val account = currentAccount() ?: return
+            val diag = WebEngine.diagnostics(account.id)
+            val started = diag.loadStartedAt
+            if (started > 0 && !diag.commitVisible &&
+                System.currentTimeMillis() - started > 12_000
+            ) {
+                showError(
+                    "Page hasn't painted yet (${diag.progress}%, " +
+                        "${diag.currentUrl ?: account.url}). " +
+                        (diag.lastError ?: diag.lastHttpError ?: "No error reported by the engine.") +
+                        " Tap Retry, or check Diagnostics in the ⋮ menu."
+                )
+            }
+            handler.postDelayed(this, 4_000)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,7 +177,6 @@ class MainActivity : Activity(), WebEngine.Host {
         val firstRun = !storeFile.exists()
         accounts.addAll(store.load())
         if (firstRun && accounts.isEmpty()) {
-            // muse-desk starts with Muse 1 / Muse 2; seed one Muse folio.
             accounts.add(
                 Account(
                     name = "Muse 1",
@@ -138,14 +203,13 @@ class MainActivity : Activity(), WebEngine.Host {
         super.onConfigurationChanged(newConfig)
         palette = Folio.palette(this)
         applyWindowColors()
-        // Rebuild the visible screen in the new palette; WebViews (and their
-        // sessions) are kept alive in WebEngine and simply re-attached.
         when (screen) {
             Screen.HOME -> showHome()
             Screen.ABOUT -> showAbout()
             Screen.ADD_EDIT -> showAddEdit(editingAccount, keepFormState = true)
-            Screen.ACCOUNT -> currentAccount()?.let { showAccount(it, touchOpened = false) }
-                ?: showHome()
+            Screen.BROADCAST -> showBroadcast(keepState = true)
+            Screen.SPLIT -> showSplit()
+            Screen.ACCOUNT -> currentAccount()?.let { showAccount(it) } ?: showHome()
         }
     }
 
@@ -155,6 +219,7 @@ class MainActivity : Activity(), WebEngine.Host {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(watchdog)
         if (isFinishing) WebEngine.destroyAll()
         super.onDestroy()
     }
@@ -175,7 +240,12 @@ class MainActivity : Activity(), WebEngine.Host {
                 if (webView != null && webView.canGoBack()) webView.goBack()
                 else showHome()
             }
-            Screen.ADD_EDIT, Screen.ABOUT -> showHome()
+            Screen.ADD_EDIT -> {
+                val back = editingAccount
+                if (back != null && currentAccountId == back.id) showAccount(back)
+                else showHome()
+            }
+            Screen.ABOUT, Screen.BROADCAST, Screen.SPLIT -> showHome()
             Screen.HOME -> finish()
         }
     }
@@ -194,8 +264,12 @@ class MainActivity : Activity(), WebEngine.Host {
     private fun currentAccount(): Account? =
         accounts.firstOrNull { it.id == currentAccountId }
 
+    private fun accountById(id: String?): Account? =
+        accounts.firstOrNull { it.id == id }
+
     private fun setScreen(view: View, which: Screen) {
         screen = which
+        handler.removeCallbacks(watchdog)
         root.removeAllViews()
         root.addView(
             view,
@@ -216,13 +290,12 @@ class MainActivity : Activity(), WebEngine.Host {
     private fun showHome() {
         currentAccountId = null
         WebEngine.setCurrent(null)
+        WebEngine.setVisible(emptySet())
+        WebEngine.applyProxyFor(null)
         val p = palette
 
-        val column = vBox().apply {
-            setPaddingDp(20, 24, 20, 28)
-        }
+        val column = vBox().apply { setPaddingDp(20, 24, 20, 28) }
 
-        // Header: Muse*Desk* — one italic accent word, Warm Folio style.
         val title = SpannableString("MuseDesk").apply {
             setSpan(StyleSpan(Typeface.ITALIC), 4, 8, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
             setSpan(ForegroundColorSpan(p.accent), 4, 8, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -247,6 +320,29 @@ class MainActivity : Activity(), WebEngine.Host {
                     "would share one sign-in session. Updating Android System WebView " +
                     "(or Chrome) usually fixes this."
             ), matchWrapParams().margins(this, t = 16))
+        }
+
+        // Group actions: broadcast + split (the real "group" tools).
+        if (accounts.size >= 2) {
+            val actions = hBox().apply {
+                addView(
+                    chipButton("📣  Broadcast", filled = true) { showBroadcast() },
+                    wrapParams().margins(this@MainActivity, r = 10),
+                )
+                addView(
+                    chipButton("▦  Split view", filled = false) { pickSplitAccounts() },
+                    wrapParams(),
+                )
+            }
+            column.addView(actions, matchWrapParams().margins(this, t = 18))
+            column.addView(
+                text(
+                    "Broadcast sends one instruction to 2–5 accounts at once. " +
+                        "Split shows two accounts together.",
+                    12.5f, p.tertiary, Folio.sans,
+                ).apply { setLineSpacing(0f, 1.35f) },
+                matchWrapParams().margins(this, t = 8),
+            )
         }
 
         column.addView(eyebrow("ACCOUNTS"), matchWrapParams().margins(this, t = 26, b = 10))
@@ -281,6 +377,16 @@ class MainActivity : Activity(), WebEngine.Host {
             ))
         }
         setScreen(scroll, Screen.HOME)
+
+        // Idle preload: warm the most recently opened account so the first
+        // tap paints instantly. One account only — memory stays bounded.
+        handler.postDelayed({
+            if (screen == Screen.HOME) {
+                accounts.filter { it.lastOpenedAt > 0 }
+                    .maxByOrNull { it.lastOpenedAt }
+                    ?.let { WebEngine.preload(this, it, this) }
+            }
+        }, 1_500)
     }
 
     private fun accountCard(account: Account): View {
@@ -300,6 +406,7 @@ class MainActivity : Activity(), WebEngine.Host {
                 account.presetLabel ?: account.hostLabel,
                 lastOpenedLabel(account.lastOpenedAt),
                 if (WebEngine.isAlive(account.id)) "open" else null,
+                if (account.hasUsableProxy) "proxy" else null,
             ).joinToString("  ·  ")
             addView(
                 text(meta, 12.5f, p.secondary, Folio.sans),
@@ -349,17 +456,41 @@ class MainActivity : Activity(), WebEngine.Host {
     }
 
     private fun accountMenu(account: Account) {
-        val items = arrayOf("Open", "Edit account", "Clear site data (sign out)", "Delete account")
+        val items = arrayOf(
+            "Open",
+            "Edit / rename account",
+            "Diagnostics",
+            "Clear site data (sign out)",
+            "Delete account",
+        )
         AlertDialog.Builder(this)
             .setTitle(account.name)
             .setItems(items) { _, which ->
                 when (which) {
                     0 -> openAccount(account)
                     1 -> showAddEdit(account)
-                    2 -> confirmClearData(account)
-                    3 -> confirmDelete(account)
+                    2 -> showDiagnostics(account)
+                    3 -> confirmClearData(account)
+                    4 -> confirmDelete(account)
                 }
             }
+            .show()
+    }
+
+    private fun showDiagnostics(account: Account) {
+        val diag = WebEngine.diagnostics(account.id)
+        AlertDialog.Builder(this)
+            .setTitle("${account.name} — diagnostics")
+            .setMessage(diag.summary(account))
+            .setPositiveButton("Reload page") { _, _ ->
+                if (WebEngine.peek(account.id) != null) {
+                    WebEngine.loadHome(account)
+                    if (screen != Screen.ACCOUNT) openAccount(account)
+                } else {
+                    openAccount(account)
+                }
+            }
+            .setNegativeButton("Close", null)
             .show()
     }
 
@@ -372,7 +503,7 @@ class MainActivity : Activity(), WebEngine.Host {
             )
             .setPositiveButton("Clear data") { _, _ ->
                 WebEngine.clearAccountData(account)
-                WebEngine.peek(account.id)?.loadUrl(account.url)
+                WebEngine.peek(account.id)?.let { WebEngine.loadHome(account) }
                 toast("Signed out of ${account.name}")
                 if (screen == Screen.HOME) showHome()
             }
@@ -393,16 +524,16 @@ class MainActivity : Activity(), WebEngine.Host {
     }
 
     private fun deleteAccount(account: Account) {
-        val wasCurrent = currentAccountId == account.id
         WebEngine.destroyAccount(account.id)
         val profileDeleted = WebEngine.deleteProfile(account)
         accounts.removeAll { it.id == account.id }
+        broadcastSelected.remove(account.id)
         persist()
         toast(
             if (profileDeleted) "Deleted ${account.name}"
             else "Deleted ${account.name} (profile data will clear on next restart)"
         )
-        if (wasCurrent || screen != Screen.HOME) showHome() else showHome()
+        showHome()
     }
 
     // ---------------------------------------------------------- shared widgets
@@ -450,6 +581,11 @@ class MainActivity : Activity(), WebEngine.Host {
         }
     }
 
+    private fun hairline(): View = View(this).apply {
+        setBackgroundColor(palette.hairline)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+    }
+
     // ---------------------------------------------------------- account screen
 
     private fun openAccount(account: Account) {
@@ -458,21 +594,18 @@ class MainActivity : Activity(), WebEngine.Host {
         if (idx >= 0) accounts[idx] = updated
         persist()
         WebEngine.updateAccount(updated)
-        showAccount(updated, touchOpened = false)
+        showAccount(updated)
     }
 
-    private fun showAccount(account: Account, touchOpened: Boolean) {
-        if (touchOpened) {
-            openAccount(account)
-            return
-        }
+    private fun showAccount(account: Account) {
         val p = palette
         currentAccountId = account.id
         WebEngine.setCurrent(account.id)
+        // Proxy first, then load — the first request must already be routed.
+        WebEngine.applyProxyFor(account)
 
         val column = vBox().apply { setBackgroundColor(p.canvas) }
 
-        // Top bar
         val topBar = hBox().apply {
             setBackgroundColor(p.page)
             setPaddingDp(8, 10, 10, 10)
@@ -499,7 +632,11 @@ class MainActivity : Activity(), WebEngine.Host {
                     .margins(this@MainActivity, l = 10),
             )
             addView(chipButton("Reload", filled = false) {
-                WebEngine.peek(account.id)?.reload()
+                hideError()
+                val existing = WebEngine.peek(account.id)
+                if (existing != null && !existing.url.isNullOrBlank() &&
+                    existing.url != "about:blank"
+                ) existing.reload() else WebEngine.loadHome(account)
             }, wrapParams())
             addView(
                 text("⋮", 22f, p.secondary, Folio.sans, Gravity.CENTER).apply {
@@ -513,20 +650,18 @@ class MainActivity : Activity(), WebEngine.Host {
         column.addView(topBar, matchWrapParams())
         column.addView(hairline(), matchWrapParams())
 
-        // Progress
         progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
-            progress = 0
+            progress = WebEngine.diagnostics(account.id).progress
             progressTintList = android.content.res.ColorStateList.valueOf(p.accent)
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(p.well)
-            visibility = View.GONE
+            visibility = if (progress in 1..99) View.VISIBLE else View.GONE
         }
         column.addView(
             progressBar,
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3)),
         )
 
-        // Error banner (hidden until a main-frame load fails)
         errorText = text("", 13f, p.flag, Folio.sansMedium).apply {
             setLineSpacing(0f, 1.3f)
         }
@@ -540,17 +675,17 @@ class MainActivity : Activity(), WebEngine.Host {
             )
             addView(chipButton("Retry", filled = true) {
                 hideError()
-                val existing = WebEngine.peek(account.id)
-                if (existing != null) existing.reload()
-                else showAccount(account, touchOpened = false)
+                if (WebEngine.peek(account.id) != null) WebEngine.loadHome(account)
+                else showAccount(account)
             }, wrapParams())
         }
         column.addView(errorBanner, matchWrapParams())
 
-        // WebView stage
+        // WebView stage — attached full-size BEFORE any load is triggered.
         val stage = FrameLayout(this).apply { setBackgroundColor(p.page) }
         val webView = WebEngine.obtain(this, account, this)
         (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.visibility = View.VISIBLE
         stage.addView(
             webView,
             FrameLayout.LayoutParams(
@@ -563,16 +698,13 @@ class MainActivity : Activity(), WebEngine.Host {
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
         )
 
-        // Instant account switcher
         column.addView(hairline(), matchWrapParams())
         column.addView(switcherBar(account), matchWrapParams())
 
         setScreen(column, Screen.ACCOUNT)
-    }
-
-    private fun hairline(): View = View(this).apply {
-        setBackgroundColor(palette.hairline)
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
+        WebEngine.setVisible(setOf(account.id))
+        WebEngine.ensureLoaded(account)
+        handler.postDelayed(watchdog, 4_000)
     }
 
     private fun switcherBar(current: Account): View {
@@ -636,7 +768,10 @@ class MainActivity : Activity(), WebEngine.Host {
         val items = arrayOf(
             if (desktop) "Desktop site  ✓" else "Desktop site",
             "Reload",
-            "Edit account",
+            "Edit / rename account",
+            "Diagnostics",
+            "Split with another account",
+            "Broadcast to accounts",
             "Clear site data (sign out)",
             "Open in browser",
             "About MuseDesk",
@@ -648,12 +783,15 @@ class MainActivity : Activity(), WebEngine.Host {
                     0 -> toggleDesktopSite(account)
                     1 -> WebEngine.peek(account.id)?.reload()
                     2 -> showAddEdit(account)
-                    3 -> confirmClearData(account)
-                    4 -> {
+                    3 -> showDiagnostics(account)
+                    4 -> pickSplitPartner(account)
+                    5 -> showBroadcast(preselect = account.id)
+                    6 -> confirmClearData(account)
+                    7 -> {
                         val url = WebEngine.peek(account.id)?.url ?: account.url
                         onExternalLink(url)
                     }
-                    5 -> showAbout()
+                    8 -> showAbout()
                 }
             }
             .show()
@@ -668,6 +806,7 @@ class MainActivity : Activity(), WebEngine.Host {
         persist()
         WebEngine.applyUaMode(updated)
         toast(if (updated.uaMode == UaMode.DESKTOP) "Desktop site on" else "Mobile site on")
+        showAccount(updated)
     }
 
     private fun hideError() {
@@ -677,6 +816,349 @@ class MainActivity : Activity(), WebEngine.Host {
     private fun showError(message: String) {
         errorText?.text = message
         errorBanner?.visibility = View.VISIBLE
+    }
+
+    // ------------------------------------------------------------- split view
+
+    private fun pickSplitAccounts() {
+        if (accounts.size < 2) {
+            toast("Add a second account first")
+            return
+        }
+        val names = accounts.map { it.name }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Split view — top account")
+            .setItems(names) { _, which ->
+                val top = accounts[which]
+                pickSplitPartner(top)
+            }
+            .show()
+    }
+
+    private fun pickSplitPartner(top: Account) {
+        val others = accounts.filter { it.id != top.id }
+        if (others.isEmpty()) {
+            toast("Add a second account first")
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Split with — bottom account")
+            .setItems(others.map { it.name }.toTypedArray()) { _, which ->
+                splitTopId = top.id
+                splitBottomId = others[which].id
+                splitRatio = 0.5f
+                showSplit()
+            }
+            .show()
+    }
+
+    private fun showSplit() {
+        val top = accountById(splitTopId)
+        val bottom = accountById(splitBottomId)
+        if (top == null || bottom == null) {
+            showHome()
+            return
+        }
+        val p = palette
+        currentAccountId = top.id
+        WebEngine.setCurrent(top.id)
+        // Proxy is app-wide: the top account's setting wins in split view.
+        WebEngine.applyProxyFor(top)
+
+        val column = vBox().apply { setBackgroundColor(p.canvas) }
+
+        val topBar = hBox().apply {
+            setBackgroundColor(p.page)
+            setPaddingDp(8, 10, 10, 10)
+            addView(
+                text("‹", 28f, p.accent, Folio.sans, Gravity.CENTER).apply {
+                    setPaddingDp(10, 2, 12, 4)
+                    isClickable = true
+                    setOnClickListener { showHome() }
+                },
+                wrapParams(),
+            )
+            addView(
+                text("Split view", 17f, p.ink, Folio.serif),
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            addView(chipButton("Swap", filled = false) {
+                val t = splitTopId
+                splitTopId = splitBottomId
+                splitBottomId = t
+                showSplit()
+            }, wrapParams())
+        }
+        column.addView(topBar, matchWrapParams())
+        column.addView(hairline(), matchWrapParams())
+
+        if (top.hasUsableProxy != bottom.hasUsableProxy ||
+            (top.hasUsableProxy && ProxyPolicy.ruleFor(top) != ProxyPolicy.ruleFor(bottom))
+        ) {
+            column.addView(
+                text(
+                    "Proxy note: Android applies one proxy app-wide, so ${top.name}'s " +
+                        "setting is active for both panes. Swap to use ${bottom.name}'s.",
+                    12f, p.secondary, Folio.sans,
+                ).apply {
+                    setBackgroundColor(p.well)
+                    setPaddingDp(14, 8, 14, 8)
+                },
+                matchWrapParams(),
+            )
+        }
+
+        val topPane = splitPane(top)
+        val bottomPane = splitPane(bottom)
+        val topParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, splitRatio,
+        )
+        val bottomParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f - splitRatio,
+        )
+
+        val divider = View(this).apply {
+            setBackgroundColor(p.accentSoft)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(18),
+            )
+        }
+        var dragStartY = 0f
+        var dragStartRatio = splitRatio
+        divider.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragStartY = event.rawY
+                    dragStartRatio = splitRatio
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val total = (column.height - dp(120)).coerceAtLeast(1)
+                    val delta = (event.rawY - dragStartY) / total
+                    splitRatio = (dragStartRatio + delta).coerceIn(0.2f, 0.8f)
+                    topParams.weight = splitRatio
+                    bottomParams.weight = 1f - splitRatio
+                    topPane.layoutParams = topParams
+                    bottomPane.layoutParams = bottomParams
+                    v.parent.requestLayout()
+                    true
+                }
+                else -> false
+            }
+        }
+
+        column.addView(topPane, topParams)
+        column.addView(divider)
+        column.addView(bottomPane, bottomParams)
+
+        setScreen(column, Screen.SPLIT)
+        WebEngine.setVisible(setOf(top.id, bottom.id))
+        WebEngine.ensureLoaded(top)
+        WebEngine.ensureLoaded(bottom)
+    }
+
+    private fun splitPane(account: Account): View {
+        val p = palette
+        val pane = vBox().apply { setBackgroundColor(p.page) }
+        val bar = hBox().apply {
+            setPaddingDp(10, 7, 8, 7)
+            addView(avatar(account, 26), wrapParams())
+            addView(
+                text(account.name, 14.5f, p.ink, Folio.serif).apply { maxLines = 1 },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    .margins(this@MainActivity, l = 8),
+            )
+            addView(chipButton("Full", filled = false) { openAccount(account) }, wrapParams())
+            addView(
+                text("⋮", 20f, p.secondary, Folio.sans, Gravity.CENTER).apply {
+                    setPaddingDp(10, 4, 6, 4)
+                    isClickable = true
+                    setOnClickListener { accountMenu(account) }
+                },
+                wrapParams(),
+            )
+        }
+        pane.addView(bar, matchWrapParams())
+        pane.addView(hairline(), matchWrapParams())
+        val stage = FrameLayout(this).apply { setBackgroundColor(p.page) }
+        val webView = WebEngine.obtain(this, account, this)
+        (webView.parent as? ViewGroup)?.removeView(webView)
+        webView.visibility = View.VISIBLE
+        stage.addView(
+            webView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            ),
+        )
+        pane.addView(
+            stage,
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f),
+        )
+        return pane
+    }
+
+    // --------------------------------------------------------------- broadcast
+
+    private fun showBroadcast(preselect: String? = null, keepState: Boolean = false) {
+        if (!keepState) {
+            broadcastResults.clear()
+            if (preselect != null) {
+                broadcastSelected.clear()
+                broadcastSelected.add(preselect)
+            }
+        }
+        val p = palette
+        val column = vBox().apply { setPaddingDp(20, 20, 20, 28) }
+
+        val header = hBox().apply {
+            addView(
+                text("‹", 28f, p.accent, Folio.sans, Gravity.CENTER).apply {
+                    setPaddingDp(2, 2, 14, 4)
+                    isClickable = true
+                    setOnClickListener { showHome() }
+                },
+                wrapParams(),
+            )
+            addView(text("Broadcast", 26f, p.ink, Folio.serif), wrapParams())
+        }
+        column.addView(header, matchWrapParams())
+        column.addView(
+            text(
+                "One instruction, sent into 2–5 accounts at the same time — like " +
+                    "instructing the whole group at once. Each account receives it in " +
+                    "its own chat. Sending is best-effort: the result for every " +
+                    "account is reported below, honestly.",
+                13.5f, p.secondary, Folio.sans,
+            ).apply { setLineSpacing(0f, 1.4f) },
+            matchWrapParams().margins(this, t = 8),
+        )
+
+        column.addView(eyebrow("ACCOUNTS (PICK 2–5)"), matchWrapParams().margins(this, t = 22, b = 10))
+        for (account in accounts) {
+            val row = hBox().apply {
+                background = rippleBg(p.page, dp(16).toFloat(), p.accentSoft, p.hairline)
+                setPaddingDp(12, 10, 14, 10)
+                isClickable = true
+                setOnClickListener {
+                    val before = broadcastSelected.size
+                    val next = Broadcast.toggle(broadcastSelected, account.id)
+                    if (next.size == before && account.id !in broadcastSelected) {
+                        toast("Broadcast reaches at most ${Broadcast.MAX_TARGETS} accounts")
+                    }
+                    broadcastSelected.clear()
+                    broadcastSelected.addAll(next)
+                    showBroadcast(keepState = true)
+                }
+                addView(CheckBox(this@MainActivity).apply {
+                    isChecked = account.id in broadcastSelected
+                    isClickable = false
+                }, wrapParams())
+                addView(avatar(account, 34), wrapParams().margins(this@MainActivity, l = 8))
+                val texts = vBox().apply {
+                    addView(text(account.name, 16f, p.ink, Folio.serif), matchWrapParams())
+                    addView(
+                        text(
+                            account.presetLabel ?: account.hostLabel,
+                            12f, p.secondary, Folio.sans,
+                        ),
+                        matchWrapParams(),
+                    )
+                }
+                addView(
+                    texts,
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        .margins(this@MainActivity, l = 10),
+                )
+                broadcastResults[account.id]?.let { result ->
+                    addView(
+                        text(result, 12.5f, p.secondary, Folio.sansMedium),
+                        wrapParams(),
+                    )
+                }
+            }
+            column.addView(row, matchWrapParams().margins(this, b = 10))
+        }
+
+        column.addView(eyebrow("INSTRUCTION"), matchWrapParams().margins(this, t = 14, b = 8))
+        val messageField = EditText(this).apply {
+            hint = "Type one instruction for all selected accounts… (keyboard mic works too)"
+            setHintTextColor(p.tertiary)
+            setTextColor(p.ink)
+            textSize = 15.5f
+            typeface = Folio.sans
+            background = roundedBg(p.well, dp(14).toFloat(), p.hairline)
+            setPaddingDp(16, 14, 16, 14)
+            minLines = 3
+            gravity = Gravity.TOP or Gravity.START
+            setText(broadcastMessage)
+        }
+        column.addView(messageField, matchWrapParams())
+
+        broadcastStatusView = text("", 13f, p.secondary, Folio.sansMedium).apply {
+            setLineSpacing(0f, 1.35f)
+        }
+        column.addView(broadcastStatusView, matchWrapParams().margins(this, t = 12))
+
+        column.addView(
+            primaryButton(if (broadcastSending) "Sending…" else "Send to selected accounts") {
+                if (!broadcastSending) {
+                    broadcastMessage = messageField.text.toString()
+                    startBroadcast()
+                }
+            },
+            matchWrapParams().margins(this, t = 16),
+        )
+
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(p.canvas)
+            isFillViewport = true
+            addView(column, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ))
+        }
+        setScreen(scroll, Screen.BROADCAST)
+    }
+
+    private fun startBroadcast() {
+        val problem = Broadcast.selectionProblem(broadcastSelected, broadcastMessage)
+        if (problem != null) {
+            toast(problem)
+            return
+        }
+        val targets = accounts.filter { it.id in broadcastSelected }
+        broadcastSending = true
+        broadcastResults.clear()
+        for (t in targets) broadcastResults[t.id] = "Waiting…"
+        showBroadcast(keepState = true)
+
+        fun sendNext(index: Int) {
+            if (index >= targets.size) {
+                broadcastSending = false
+                val sent = broadcastResults.values.count { it.startsWith("Sent") }
+                broadcastStatusView?.text =
+                    "Done — $sent of ${targets.size} sent. " +
+                        "Open any account to watch its reply; use Split view to see two at once."
+                // Restore proxy for wherever the owner goes next (home=direct).
+                WebEngine.applyProxyFor(currentAccount())
+                showBroadcast(keepState = true)
+                broadcastStatusView?.text =
+                    "Done — $sent of ${targets.size} sent. " +
+                        "Open any account to watch its reply; use Split view to see two at once."
+                return
+            }
+            val account = targets[index]
+            broadcastResults[account.id] = "Sending…"
+            broadcastStatusView?.text = "Sending to ${account.name} (${index + 1}/${targets.size})…"
+            showBroadcast(keepState = true)
+            broadcastStatusView?.text = "Sending to ${account.name} (${index + 1}/${targets.size})…"
+            WebEngine.broadcastTo(this, account, broadcastMessage.trim(), this) { token ->
+                broadcastResults[account.id] = Broadcast.describeResult(token)
+                sendNext(index + 1)
+            }
+        }
+        sendNext(0)
     }
 
     // ------------------------------------------------------------- popup window
@@ -743,15 +1225,36 @@ class MainActivity : Activity(), WebEngine.Host {
 
     // ---------------------------------------------------------- add / edit screen
 
+    private fun harvestForm() {
+        fName?.let { form.name = it.text.toString() }
+        fUrl?.let { form.url = it.text.toString() }
+        fProxyHost?.let { form.proxyHost = it.text.toString() }
+        fProxyPort?.let { form.proxyPort = it.text.toString() }
+        fProxyUser?.let { form.proxyUsername = it.text.toString() }
+        fProxyPass?.let { form.proxyPassword = it.text.toString() }
+    }
+
     private fun showAddEdit(existing: Account?, keepFormState: Boolean = false) {
         val p = palette
         if (!keepFormState) {
             editingAccount = existing
-            formPreset = existing?.presetLabel?.let { label ->
-                URL_PRESETS.firstOrNull { it.label == label }
+            form = FormState().apply {
+                name = existing?.name ?: ""
+                url = existing?.url ?: ""
+                preset = existing?.presetLabel?.let { label ->
+                    URL_PRESETS.firstOrNull { it.label == label }
+                }
+                color = existing?.colorHex ?: Account.DEFAULT_COLOR
+                uaMode = existing?.uaMode ?: UaMode.AUTO
+                proxyEnabled = existing?.proxyEnabled ?: false
+                proxyType = existing?.proxyType ?: ProxyType.HTTP
+                proxyHost = existing?.proxyHost ?: ""
+                proxyPort = existing?.proxyPort?.takeIf { it > 0 }?.toString() ?: ""
+                proxyUsername = existing?.proxyUsername ?: ""
+                proxyPassword = existing?.proxyPassword ?: ""
             }
-            formColor = existing?.colorHex ?: Account.DEFAULT_COLOR
-            formUaMode = existing?.uaMode ?: UaMode.AUTO
+        } else {
+            harvestForm()
         }
 
         val column = vBox().apply { setPaddingDp(20, 20, 20, 28) }
@@ -761,12 +1264,7 @@ class MainActivity : Activity(), WebEngine.Host {
                 text("‹", 28f, p.accent, Folio.sans, Gravity.CENTER).apply {
                     setPaddingDp(2, 2, 14, 4)
                     isClickable = true
-                    setOnClickListener {
-                        val back = editingAccount
-                        if (back != null && currentAccountId == back.id) {
-                            showAccount(back, touchOpened = false)
-                        } else showHome()
-                    }
+                    setOnClickListener { handleBack() }
                 },
                 wrapParams(),
             )
@@ -780,71 +1278,70 @@ class MainActivity : Activity(), WebEngine.Host {
         }
         column.addView(header, matchWrapParams())
 
-        // Name + URL fields (refs kept local; preset chips write into them)
+        // Name (rename) + URL
         val nameField = formField("Account name — e.g. Muse 2, Work ChatGPT").apply {
-            setText(existing?.name ?: "")
+            setText(form.name)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
         }
+        fName = nameField
         val urlField = formField("https://…").apply {
-            setText(existing?.url ?: "")
+            setText(form.url)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
         }
+        fUrl = urlField
 
-        column.addView(eyebrow("NAME"), matchWrapParams().margins(this, t = 22, b = 8))
+        column.addView(eyebrow("NAME — RENAME HERE"), matchWrapParams().margins(this, t = 22, b = 8))
         column.addView(nameField, matchWrapParams())
 
         column.addView(eyebrow("SERVICE"), matchWrapParams().margins(this, t = 22, b = 4))
-        // Preset chips, grouped by category; rebuilt on selection change.
         val presetContainer = vBox()
-        fun rebuildPresets() {
-            presetContainer.removeAllViews()
-            for (category in PresetCategory.values()) {
-                presetContainer.addView(
-                    text(category.title, 12.5f, p.secondary, Folio.sansMedium),
-                    matchWrapParams().margins(this, t = 12, b = 8),
-                )
-                val row = hBox()
-                for (preset in URL_PRESETS.filter { it.category == category }) {
-                    val selected = formPreset?.label == preset.label
-                    row.addView(
-                        presetChip(preset.label, selected) {
-                            formPreset = preset
-                            formColor = preset.colorHex
-                            urlField.setText(preset.url)
-                            if (nameField.text.isNullOrBlank() ||
-                                URL_PRESETS.any { it.label == nameField.text.toString() }
-                            ) {
-                                nameField.setText(preset.label)
-                            }
-                            showAddEditPreserving(existing, nameField, urlField)
-                        },
-                        wrapParams().margins(this, r = 8),
-                    )
-                }
-                presetContainer.addView(
-                    HorizontalScrollView(this).apply {
-                        isHorizontalScrollBarEnabled = false
-                        addView(row, ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ))
+        for (category in PresetCategory.values()) {
+            presetContainer.addView(
+                text(category.title, 12.5f, p.secondary, Folio.sansMedium),
+                matchWrapParams().margins(this, t = 12, b = 8),
+            )
+            val row = hBox()
+            for (preset in URL_PRESETS.filter { it.category == category }) {
+                val selected = form.preset?.label == preset.label
+                row.addView(
+                    presetChip(preset.label, selected) {
+                        harvestForm()
+                        form.preset = preset
+                        form.color = preset.colorHex
+                        form.url = preset.url
+                        if (form.name.isBlank() ||
+                            URL_PRESETS.any { it.label == form.name }
+                        ) {
+                            form.name = preset.label
+                        }
+                        showAddEdit(existing, keepFormState = true)
                     },
-                    matchWrapParams(),
+                    wrapParams().margins(this, r = 8),
                 )
             }
             presetContainer.addView(
-                text("Custom", 12.5f, p.secondary, Folio.sansMedium),
-                matchWrapParams().margins(this, t = 12, b = 8),
-            )
-            presetContainer.addView(
-                presetChip("Custom URL", formPreset == null) {
-                    formPreset = null
-                    showAddEditPreserving(existing, nameField, urlField)
+                HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(row, ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ))
                 },
-                wrapParams(),
+                matchWrapParams(),
             )
         }
-        rebuildPresets()
+        presetContainer.addView(
+            text("Custom", 12.5f, p.secondary, Folio.sansMedium),
+            matchWrapParams().margins(this, t = 12, b = 8),
+        )
+        presetContainer.addView(
+            presetChip("Custom URL", form.preset == null) {
+                harvestForm()
+                form.preset = null
+                showAddEdit(existing, keepFormState = true)
+            },
+            wrapParams(),
+        )
         column.addView(presetContainer, matchWrapParams())
 
         column.addView(eyebrow("ADDRESS"), matchWrapParams().margins(this, t = 22, b = 8))
@@ -854,7 +1351,7 @@ class MainActivity : Activity(), WebEngine.Host {
         column.addView(eyebrow("COLOUR"), matchWrapParams().margins(this, t = 22, b = 10))
         val swatchRow = hBox()
         for (hex in ACCOUNT_COLORS) {
-            val selected = hex.equals(formColor, ignoreCase = true)
+            val selected = hex.equals(form.color, ignoreCase = true)
             val swatch = View(this).apply {
                 background = if (selected) {
                     android.graphics.drawable.GradientDrawable().apply {
@@ -866,8 +1363,9 @@ class MainActivity : Activity(), WebEngine.Host {
                 layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
                 isClickable = true
                 setOnClickListener {
-                    formColor = hex
-                    showAddEditPreserving(existing, nameField, urlField)
+                    harvestForm()
+                    form.color = hex
+                    showAddEdit(existing, keepFormState = true)
                 }
             }
             swatchRow.addView(swatch, wrapParams().margins(this, r = 12))
@@ -892,11 +1390,11 @@ class MainActivity : Activity(), WebEngine.Host {
             UaMode.DESKTOP to "Desktop",
         )
         for ((mode, label) in uaOptions) {
-            val selected = formUaMode == mode
             uaRow.addView(
-                presetChip(label, selected) {
-                    formUaMode = mode
-                    showAddEditPreserving(existing, nameField, urlField)
+                presetChip(label, form.uaMode == mode) {
+                    harvestForm()
+                    form.uaMode = mode
+                    showAddEdit(existing, keepFormState = true)
                 },
                 wrapParams().margins(this, r = 8),
             )
@@ -912,9 +1410,112 @@ class MainActivity : Activity(), WebEngine.Host {
             matchWrapParams().margins(this, t = 10),
         )
 
+        // ---- Proxy section ----
+        column.addView(eyebrow("PROXY FOR THIS ACCOUNT"), matchWrapParams().margins(this, t = 26, b = 10))
+        val proxyToggleRow = hBox().apply {
+            background = roundedBg(p.page, dp(16).toFloat(), p.hairline)
+            setPaddingDp(16, 12, 16, 12)
+            addView(
+                vBox().apply {
+                    addView(text("Use a proxy", 15.5f, p.ink, Folio.sansMedium), matchWrapParams())
+                    addView(
+                        text(
+                            "Applies while this account is active (Android applies " +
+                                "proxy app-wide, so MuseDesk switches it per account).",
+                            12.5f, p.secondary, Folio.sans,
+                        ).apply { setLineSpacing(0f, 1.35f) },
+                        matchWrapParams().margins(this@MainActivity, t = 3),
+                    )
+                },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            addView(Switch(this@MainActivity).apply {
+                isChecked = form.proxyEnabled
+                setOnCheckedChangeListener { _, checked ->
+                    harvestForm()
+                    form.proxyEnabled = checked
+                    showAddEdit(existing, keepFormState = true)
+                }
+            }, wrapParams().margins(this@MainActivity, l = 12))
+        }
+        column.addView(proxyToggleRow, matchWrapParams())
+
+        if (form.proxyEnabled) {
+            val typeRow = hBox()
+            for ((type, label) in listOf(ProxyType.HTTP to "HTTP", ProxyType.SOCKS5 to "SOCKS5")) {
+                typeRow.addView(
+                    presetChip(label, form.proxyType == type) {
+                        harvestForm()
+                        form.proxyType = type
+                        showAddEdit(existing, keepFormState = true)
+                    },
+                    wrapParams().margins(this, r = 8),
+                )
+            }
+            column.addView(typeRow, matchWrapParams().margins(this, t = 14))
+            column.addView(
+                text(
+                    "HTTP proxies work on every WebView. SOCKS5 depends on the " +
+                        "phone's WebView provider — use Test proxy to verify.",
+                    12.5f, p.tertiary, Folio.sans,
+                ).apply { setLineSpacing(0f, 1.35f) },
+                matchWrapParams().margins(this, t = 8),
+            )
+
+            val hostField = formField("Proxy host — e.g. 203.0.113.10 or proxy.example.com").apply {
+                setText(form.proxyHost)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            }
+            fProxyHost = hostField
+            val portField = formField("Port — e.g. 8080").apply {
+                setText(form.proxyPort)
+                inputType = InputType.TYPE_CLASS_NUMBER
+            }
+            fProxyPort = portField
+            val hostPortRow = hBox().apply {
+                addView(
+                    hostField,
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f),
+                )
+                addView(
+                    portField,
+                    LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        .margins(this@MainActivity, l = 10),
+                )
+            }
+            column.addView(hostPortRow, matchWrapParams().margins(this, t = 12))
+
+            val userField = formField("Username (only if the proxy needs one)").apply {
+                setText(form.proxyUsername)
+                inputType = InputType.TYPE_CLASS_TEXT
+            }
+            fProxyUser = userField
+            val passField = formField("Password (stored only in this app)").apply {
+                setText(form.proxyPassword)
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            }
+            fProxyPass = passField
+            column.addView(userField, matchWrapParams().margins(this, t = 10))
+            column.addView(passField, matchWrapParams().margins(this, t = 10))
+
+            column.addView(
+                chipButton("Test proxy", filled = false) { testFormProxy(existing) },
+                wrapParams().margins(this, t = 14),
+            )
+            if (!WebEngine.proxySupported) {
+                column.addView(warningBanner(
+                    "This phone's WebView doesn't support proxy override — updating " +
+                        "Android System WebView (or Chrome) usually fixes this."
+                ), matchWrapParams().margins(this, t = 12))
+            }
+        } else {
+            fProxyHost = null; fProxyPort = null; fProxyUser = null; fProxyPass = null
+        }
+
         column.addView(
             primaryButton(if (existing == null) "Add account" else "Save changes") {
-                saveAccountForm(existing, nameField.text.toString(), urlField.text.toString())
+                harvestForm()
+                saveAccountForm(existing)
             },
             matchWrapParams().margins(this, t = 26),
         )
@@ -942,28 +1543,47 @@ class MainActivity : Activity(), WebEngine.Host {
         setScreen(scroll, Screen.ADD_EDIT)
     }
 
-    /** Re-renders the form (selection states) without losing typed text. */
-    private fun showAddEditPreserving(
-        existing: Account?,
-        nameField: EditText,
-        urlField: EditText,
-    ) {
-        val name = nameField.text.toString()
-        val url = urlField.text.toString()
-        showAddEdit(existing, keepFormState = true)
-        // Restore typed values into the freshly built fields.
-        val fields = ArrayList<EditText>()
-        collectEditTexts(root, fields)
-        if (fields.size >= 2) {
-            fields[0].setText(name)
-            fields[1].setText(url)
+    /** Builds a throwaway account from the form (for proxy test / save). */
+    private fun formAccount(existing: Account?): Account {
+        // Allow pasting "host:port" into the host field.
+        var host = form.proxyHost.trim()
+        var port = ProxyPolicy.parsePort(form.proxyPort) ?: 0
+        if (port == 0) {
+            ProxyPolicy.parseHostPort(host)?.let { (h, p) ->
+                host = h
+                port = p
+            }
         }
+        val base = existing ?: Account(name = form.name, url = normalizeUrl(form.url))
+        return base.copy(
+            name = form.name.trim().ifBlank { form.preset?.label ?: "Account" },
+            url = normalizeUrl(form.url),
+            presetLabel = form.preset?.label,
+            colorHex = form.color,
+            uaMode = form.uaMode,
+            proxyEnabled = form.proxyEnabled,
+            proxyType = form.proxyType,
+            proxyHost = host,
+            proxyPort = port,
+            proxyUsername = form.proxyUsername.trim(),
+            proxyPassword = form.proxyPassword,
+        )
     }
 
-    private fun collectEditTexts(view: View, out: MutableList<EditText>) {
-        if (view is EditText) out.add(view)
-        if (view is ViewGroup) {
-            for (i in 0 until view.childCount) collectEditTexts(view.getChildAt(i), out)
+    private fun testFormProxy(existing: Account?) {
+        harvestForm()
+        val candidate = formAccount(existing)
+        if (!candidate.hasUsableProxy) {
+            toast("Enter a valid proxy host and port first")
+            return
+        }
+        toast("Testing proxy…")
+        WebEngine.testProxy(this, candidate, this, restoreTo = currentAccount()) { ok, detail ->
+            AlertDialog.Builder(this)
+                .setTitle(if (ok) "Proxy works ✓" else "Proxy test failed")
+                .setMessage(detail)
+                .setPositiveButton("OK", null)
+                .show()
         }
     }
 
@@ -999,42 +1619,48 @@ class MainActivity : Activity(), WebEngine.Host {
         }
     }
 
-    private fun saveAccountForm(existing: Account?, rawName: String, rawUrl: String) {
-        val url = normalizeUrl(rawUrl)
-        if (!isPlausibleUrl(url)) {
+    private fun saveAccountForm(existing: Account?) {
+        val candidate = formAccount(existing)
+        if (!isPlausibleUrl(candidate.url)) {
             toast("That address doesn't look right — check the URL")
             return
         }
-        val name = rawName.trim().ifBlank { formPreset?.label ?: "Account" }
+        if (candidate.proxyEnabled && !candidate.hasUsableProxy) {
+            toast("Proxy is on but host/port aren't valid — fix them or turn proxy off")
+            return
+        }
         if (existing == null) {
-            val account = Account(
-                name = name,
-                url = url,
-                presetLabel = formPreset?.label,
-                colorHex = formColor,
-                uaMode = formUaMode,
-            )
-            accounts.add(account)
+            accounts.add(candidate)
             persist()
-            toast("Added $name — tap it to sign in")
-            openAccount(account)
+            toast("Added ${candidate.name} — tap it to sign in")
+            openAccount(candidate)
         } else {
-            val updated = existing.copy(
-                name = name,
-                url = url,
-                presetLabel = formPreset?.label,
-                colorHex = formColor,
-                uaMode = formUaMode,
-            )
             val idx = accounts.indexOfFirst { it.id == existing.id }
-            if (idx >= 0) accounts[idx] = updated
+            if (idx >= 0) accounts[idx] = candidate
             persist()
-            val uaChanged = existing.uaMode != updated.uaMode
-            WebEngine.updateAccount(updated)
-            if (uaChanged) WebEngine.applyUaMode(updated)
-            toast("Saved $name")
-            if (currentAccountId == updated.id) showAccount(updated, touchOpened = false)
-            else showHome()
+            val uaChanged = existing.uaMode != candidate.uaMode
+            val proxyChanged = existing.proxyEnabled != candidate.proxyEnabled ||
+                existing.proxyType != candidate.proxyType ||
+                existing.proxyHost != candidate.proxyHost ||
+                existing.proxyPort != candidate.proxyPort ||
+                existing.proxyUsername != candidate.proxyUsername ||
+                existing.proxyPassword != candidate.proxyPassword
+            val urlChanged = existing.url != candidate.url
+            WebEngine.updateAccount(candidate)
+            if (uaChanged) WebEngine.applyUaMode(candidate)
+            toast("Saved ${candidate.name}")
+            if (currentAccountId == candidate.id) {
+                if (proxyChanged) {
+                    WebEngine.applyProxyFor(candidate) {
+                        WebEngine.loadHome(candidate)
+                    }
+                } else if (urlChanged) {
+                    WebEngine.loadHome(candidate)
+                }
+                showAccount(candidate)
+            } else {
+                showHome()
+            }
         }
     }
 
@@ -1051,7 +1677,7 @@ class MainActivity : Activity(), WebEngine.Host {
                     isClickable = true
                     setOnClickListener {
                         val current = currentAccount()
-                        if (current != null) showAccount(current, touchOpened = false)
+                        if (current != null && screen == Screen.ABOUT) showAccount(current)
                         else showHome()
                     }
                 },
@@ -1086,18 +1712,36 @@ class MainActivity : Activity(), WebEngine.Host {
                 "at once and switch between them instantly, without reloading."
         )
         aboutCard(
+            "Group tools: Broadcast + Split",
+            "Muse offers no multi-account group voice/video call to embed, so " +
+                "MuseDesk does the real equivalents: Broadcast sends one instruction " +
+                "into 2–5 accounts at the same time, and Split view shows two " +
+                "accounts together so you can watch both reply. Inside a single " +
+                "account, camera/mic are forwarded — if the site offers voice chat, " +
+                "it works there."
+        )
+        aboutCard(
+            "Per-account proxy",
+            "Each account can carry its own proxy (HTTP or SOCKS5, with optional " +
+                "username/password). Android applies proxy settings app-wide, so " +
+                "MuseDesk applies the active account's proxy while you use it and " +
+                "switches as you switch accounts. Use Test proxy in Edit account " +
+                "to verify before relying on it."
+        )
+        aboutCard(
             "Your accounts stay yours",
             "You sign into each account yourself, inside that account's own session. " +
-                "MuseDesk never asks for, stores, or transmits your passwords — " +
+                "MuseDesk never asks for, stores, or transmits your site passwords — " +
                 "logins live only in each account's private WebView profile on this " +
-                "phone. Deleting an account deletes its profile data with it."
+                "phone. Proxy passwords you set stay in this app's private storage. " +
+                "Deleting an account deletes its profile data with it."
         )
         aboutCard(
             "Credits",
             "Based on MuseDesk by Uki1206 (github.com/Uki1206/muse-desk), used " +
                 "under the MIT License — preset list, Warm Folio design language, " +
                 "and smart sign-in user-agent switching come from the original. " +
-                "Android build by M Nouman.\n\nVersion 0.1.0"
+                "Android build by M Nouman.\n\nVersion 0.2.0"
         )
 
         val scroll = ScrollView(this).apply {
@@ -1116,27 +1760,40 @@ class MainActivity : Activity(), WebEngine.Host {
     override fun activityContext() = this
 
     override fun onProgress(accountId: String, progress: Int) {
-        if (accountId != currentAccountId) return
+        if (accountId != currentAccountId || screen != Screen.ACCOUNT) return
         progressBar?.apply {
             this.progress = progress
             visibility = if (progress in 1..99) View.VISIBLE else View.GONE
         }
-        if (progress >= 100) hideError()
     }
 
     override fun onPageTitle(accountId: String, title: String?) {
-        if (accountId != currentAccountId) return
+        if (accountId != currentAccountId || screen != Screen.ACCOUNT) return
         val account = currentAccount() ?: return
         subtitleView?.text = title?.takeIf { it.isNotBlank() } ?: account.hostLabel
     }
 
     override fun onMainFrameError(accountId: String, description: String) {
-        if (accountId != currentAccountId) return
-        showError("Couldn't load the page ($description). Check the connection and retry.")
+        if (accountId != currentAccountId || screen != Screen.ACCOUNT) return
+        val diag = WebEngine.diagnostics(accountId)
+        showError(
+            "Couldn't load the page ($description). " +
+                "${diag.currentUrl ?: ""} Check the connection and tap Retry."
+        )
+    }
+
+    override fun onLoadStateChanged(accountId: String) {
+        if (accountId != currentAccountId || screen != Screen.ACCOUNT) return
+        val diag = WebEngine.diagnostics(accountId)
+        if (diag.commitVisible) hideError()
+        // HTTP errors on the main frame with nothing painted: name it.
+        if (!diag.commitVisible && diag.pageFinished && diag.lastHttpError != null) {
+            showError("The site answered with ${diag.lastHttpError}. Tap Retry, or check Diagnostics in the ⋮ menu.")
+        }
     }
 
     override fun onRendererGone(accountId: String) {
-        if (accountId == currentAccountId) {
+        if (accountId == currentAccountId && screen == Screen.ACCOUNT) {
             showError("The page engine restarted (memory). Tap Retry to reload this account — your sign-in is safe.")
         }
     }
@@ -1250,7 +1907,6 @@ class MainActivity : Activity(), WebEngine.Host {
             }
             startActivity(intent)
         } catch (e: Exception) {
-            // intent:// fallback URL, if the site provided one
             val fallback = runCatching {
                 Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
                     .getStringExtra("browser_fallback_url")

@@ -4,26 +4,38 @@ import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.http.SslError
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.Message
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.HttpAuthHandler
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.ProfileStore
+import androidx.webkit.ProxyConfig
+import androidx.webkit.ProxyController
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.nouman.musedesk.model.Account
+import com.nouman.musedesk.model.Broadcast
+import com.nouman.musedesk.model.ProxyPolicy
 import com.nouman.musedesk.model.UaPolicy
+import java.util.concurrent.Executors
 
 /**
  * Owns the account WebViews.
@@ -34,9 +46,20 @@ import com.nouman.musedesk.model.UaPolicy
  * Recently used WebViews stay alive (LRU, max [MAX_ALIVE]) so switching
  * accounts is instant and never reloads the page — same as the desktop app.
  *
- * If the device's WebView provider does not support multi-profile, accounts
- * fall back to the shared default profile and [multiProfileSupported] is
- * false so the UI can warn honestly instead of pretending isolation exists.
+ * v0.2.0 blank-page hardening (owner's phone showed header + blank beige):
+ *  - Pages load AFTER the WebView is attached to the window, and every
+ *    account show re-checks [ensureLoaded] — a kept-alive WebView whose
+ *    first load never painted gets loaded instead of staying blank.
+ *  - Shown WebViews are onResume()'d + invalidated; hidden ones onPause()'d.
+ *  - offscreenPreRaster on, Safe Browsing off (its service init can stall
+ *    first navigation on some providers), hardware acceleration in the
+ *    manifest, renderer priority IMPORTANT for the visible account.
+ *  - NOTHING fails silently: main-frame errors, HTTP errors, SSL errors and
+ *    renderer deaths land in [Diagnostics] and are surfaced by the UI with
+ *    the URL + error, plus a watchdog banner if a page never paints.
+ *
+ * Proxy: Android's proxy override is app-wide, so the ACTIVE account's proxy
+ * is applied on activation and cleared for direct accounts (ProxyPolicy).
  */
 object WebEngine {
 
@@ -47,11 +70,52 @@ object WebEngine {
             .getOrDefault(false)
     }
 
+    val proxySupported: Boolean by lazy {
+        runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.PROXY_OVERRIDE) }
+            .getOrDefault(false)
+    }
+
+    /** Everything the UI needs to name a failure instead of showing blank. */
+    data class Diagnostics(
+        var profileBound: Boolean = false,
+        var profileError: String? = null,
+        var currentUrl: String? = null,
+        var progress: Int = 0,
+        var loadStartedAt: Long = 0L,
+        var commitVisible: Boolean = false,
+        var pageFinished: Boolean = false,
+        var lastError: String? = null,
+        var lastHttpError: String? = null,
+        var rendererRestarts: Int = 0,
+        var userAgent: String? = null,
+    ) {
+        fun summary(account: Account): String = buildString {
+            append("Account: ${account.name}\n")
+            append("Address: ${account.url}\n")
+            append("Current URL: ${currentUrl ?: "(none — page never started)"}\n")
+            append("Progress: $progress% · painted: ${if (commitVisible) "yes" else "NO"}" +
+                " · finished: ${if (pageFinished) "yes" else "no"}\n")
+            append("Isolated profile: ${when {
+                !multiProfileSupported -> "NOT supported by this phone's WebView"
+                profileBound -> "bound (${account.profileName})"
+                else -> "FAILED to bind${profileError?.let { " — $it" } ?: ""}"
+            }}\n")
+            append("Proxy: ${ProxyPolicy.describe(account)}" +
+                (if (proxySupported) "" else " (proxy override NOT supported by this WebView)") + "\n")
+            append("Renderer restarts: $rendererRestarts\n")
+            lastError?.let { append("Last error: $it\n") }
+            lastHttpError?.let { append("Last HTTP error: $it\n") }
+            userAgent?.let { append("User agent: $it") }
+        }.trim()
+    }
+
     interface Host {
         fun activityContext(): Context
         fun onProgress(accountId: String, progress: Int)
         fun onPageTitle(accountId: String, title: String?)
         fun onMainFrameError(accountId: String, description: String)
+        /** Any load-state change (started/painted/finished/error). */
+        fun onLoadStateChanged(accountId: String)
         fun onShowFileChooser(
             params: WebChromeClient.FileChooserParams,
             callback: ValueCallback<Array<Uri>?>,
@@ -69,7 +133,15 @@ object WebEngine {
 
     private val alive = LinkedHashMap<String, WebView>(16, 0.75f, true)
     private val accountsById = HashMap<String, Account>()
+    private val diagnosticsById = HashMap<String, Diagnostics>()
+    /** Accounts currently on screen (single view or split panes). */
+    private val visibleIds = HashSet<String>()
     private var currentAccountId: String? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val proxyExecutor = Executors.newSingleThreadExecutor()
+
+    /** The proxy decision currently applied app-wide (for auth + restore). */
+    private var appliedProxyAccountId: String? = null
 
     fun setCurrent(accountId: String?) {
         currentAccountId = accountId
@@ -79,10 +151,14 @@ object WebEngine {
 
     fun peek(accountId: String): WebView? = alive[accountId]
 
+    fun diagnostics(accountId: String): Diagnostics =
+        diagnosticsById.getOrPut(accountId) { Diagnostics() }
+
     /**
      * Returns the account's WebView, creating (and profile-binding) it on
-     * first use. A freshly created WebView loads the account URL; a kept-alive
-     * one is returned exactly as it was left — no reload.
+     * first use. Does NOT load here — the caller attaches it first, then
+     * calls [ensureLoaded] (load-before-attach was a blank-page suspect).
+     * A kept-alive WebView is returned exactly as left — no reload.
      */
     fun obtain(context: Context, account: Account, host: Host): WebView {
         accountsById[account.id] = account
@@ -90,11 +166,75 @@ object WebEngine {
         val webView = createWebView(context, account, host)
         alive[account.id] = webView
         evictOverflow()
-        webView.loadUrl(account.url)
         return webView
     }
 
-    /** Refresh stored metadata (name/UA mode edits) for a live account. */
+    /**
+     * Loads the account page if this WebView has never (successfully)
+     * started one. Call AFTER attaching to the window; the load itself is
+     * posted so the view is attached and measured first. Also revives a
+     * kept-alive WebView stuck unpainted at 100% (the v0.1.0 blank beige).
+     */
+    fun ensureLoaded(account: Account) {
+        val webView = alive[account.id] ?: return
+        val diag = diagnostics(account.id)
+        webView.post {
+            val url = webView.url
+            when {
+                url.isNullOrBlank() || url == "about:blank" -> {
+                    diag.loadStartedAt = System.currentTimeMillis()
+                    webView.loadUrl(account.url)
+                }
+                !diag.commitVisible && diag.progress >= 100 &&
+                    System.currentTimeMillis() - diag.loadStartedAt > 4_000 -> {
+                    // Finished loading but never painted: reload once attached.
+                    diag.loadStartedAt = System.currentTimeMillis()
+                    diag.progress = 0
+                    webView.reload()
+                }
+            }
+        }
+    }
+
+    /** Force (re)load of the account's home address. */
+    fun loadHome(account: Account) {
+        val webView = alive[account.id] ?: return
+        val diag = diagnostics(account.id)
+        diag.loadStartedAt = System.currentTimeMillis()
+        diag.commitVisible = false
+        diag.pageFinished = false
+        diag.lastError = null
+        webView.loadUrl(account.url)
+    }
+
+    /** Mark accounts on/off screen: resume+repaint shown, pause hidden. */
+    fun setVisible(accountIds: Set<String>) {
+        val previously = HashSet(visibleIds)
+        visibleIds.clear()
+        visibleIds.addAll(accountIds)
+        for (id in previously - accountIds) {
+            alive[id]?.onPause()
+        }
+        for (id in accountIds) {
+            alive[id]?.apply {
+                onResume()
+                invalidate()
+            }
+        }
+    }
+
+    /** Warm up an account offscreen (home-screen idle preload). */
+    fun preload(context: Context, account: Account, host: Host) {
+        if (alive.containsKey(account.id)) return
+        val webView = obtain(context, account, host)
+        // Offscreen load is fine for preload; ensureLoaded() on show will
+        // revive it if it never painted.
+        diagnostics(account.id).loadStartedAt = System.currentTimeMillis()
+        webView.loadUrl(account.url)
+        webView.onPause()
+    }
+
+    /** Refresh stored metadata (name/UA/proxy edits) for a live account. */
     fun updateAccount(account: Account) {
         accountsById[account.id] = account
     }
@@ -113,13 +253,18 @@ object WebEngine {
     fun destroyAccount(accountId: String) {
         alive.remove(accountId)?.let { destroy(it) }
         accountsById.remove(accountId)
+        diagnosticsById.remove(accountId)
+        visibleIds.remove(accountId)
         if (currentAccountId == accountId) currentAccountId = null
+        if (appliedProxyAccountId == accountId) appliedProxyAccountId = null
     }
 
     fun destroyAll() {
         alive.values.forEach { destroy(it) }
         alive.clear()
         accountsById.clear()
+        diagnosticsById.clear()
+        visibleIds.clear()
         currentAccountId = null
     }
 
@@ -132,7 +277,9 @@ object WebEngine {
 
     private fun evictOverflow() {
         while (alive.size > MAX_ALIVE) {
-            val eldest = alive.keys.firstOrNull { it != currentAccountId } ?: break
+            val eldest = alive.keys.firstOrNull {
+                it != currentAccountId && it !in visibleIds
+            } ?: break
             alive.remove(eldest)?.let { destroy(it) }
         }
     }
@@ -196,21 +343,206 @@ object WebEngine {
         }
     }
 
+    // ------------------------------------------------------------------ proxy
+
+    /**
+     * Applies [account]'s proxy app-wide (or clears it for a direct
+     * account). Call whenever an account becomes active/foreground.
+     * [onApplied] runs on the main thread once Chromium has the override.
+     */
+    fun applyProxyFor(account: Account?, onApplied: (() -> Unit)? = null) {
+        if (!proxySupported) {
+            onApplied?.invoke()
+            return
+        }
+        when (val decision = ProxyPolicy.decisionFor(account)) {
+            is ProxyPolicy.Decision.Direct -> {
+                appliedProxyAccountId = null
+                runCatching {
+                    ProxyController.getInstance().clearProxyOverride(proxyExecutor) {
+                        mainHandler.post { onApplied?.invoke() }
+                    }
+                }.onFailure { onApplied?.invoke() }
+            }
+            is ProxyPolicy.Decision.Via -> {
+                appliedProxyAccountId = decision.accountId
+                val config = ProxyConfig.Builder()
+                    .addProxyRule(decision.rule)
+                    .addDirect()
+                    .build()
+                runCatching {
+                    ProxyController.getInstance()
+                        .setProxyOverride(config, proxyExecutor) {
+                            mainHandler.post { onApplied?.invoke() }
+                        }
+                }.onFailure { onApplied?.invoke() }
+            }
+        }
+    }
+
+    /**
+     * Loads a tiny IP-echo page through [account]'s proxy (applied for the
+     * test, then the previously active account's setting is restored) and
+     * reports plainly. The check page is fetched in the account's own
+     * profile so cookies/isolation behave exactly as browsing would.
+     */
+    fun testProxy(
+        context: Context,
+        account: Account,
+        host: Host,
+        restoreTo: Account?,
+        callback: (ok: Boolean, detail: String) -> Unit,
+    ) {
+        if (!proxySupported) {
+            callback(false, "This phone's WebView doesn't support proxy override — update Android System WebView/Chrome.")
+            return
+        }
+        if (!account.hasUsableProxy) {
+            callback(false, "Proxy is off or incomplete — set host and port first.")
+            return
+        }
+        applyProxyFor(account) {
+            val probe = WebView(context)
+            if (multiProfileSupported) {
+                runCatching { WebViewCompat.setProfile(probe, account.profileName) }
+            }
+            probe.settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                cacheMode = WebSettings.LOAD_NO_CACHE
+            }
+            var done = false
+            fun finish(ok: Boolean, detail: String) {
+                if (done) return
+                done = true
+                runCatching { probe.stopLoading(); probe.destroy() }
+                applyProxyFor(restoreTo)
+                callback(ok, detail)
+            }
+            mainHandler.postDelayed(
+                { finish(false, "Timed out after 15 s — proxy unreachable or auth rejected.") },
+                15_000,
+            )
+            probe.webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String?) {
+                    view.evaluateJavascript(
+                        "(document.body ? document.body.innerText : '').slice(0,200)"
+                    ) { raw ->
+                        val text = raw?.trim()?.trim('"').orEmpty()
+                        if (text.contains("ip", ignoreCase = true) || text.any { it.isDigit() }) {
+                            finish(true, "Proxy works — exit IP reply: $text")
+                        } else {
+                            finish(false, "Proxy answered but reply was unexpected: ${text.ifBlank { "(empty)" }}")
+                        }
+                    }
+                }
+
+                override fun onReceivedError(
+                    view: WebView, request: WebResourceRequest, error: WebResourceError,
+                ) {
+                    if (request.isForMainFrame) {
+                        finish(false, "Failed: ${error.description} (${error.errorCode})")
+                    }
+                }
+
+                override fun onReceivedHttpAuthRequest(
+                    view: WebView, handler: HttpAuthHandler, authHost: String?, realm: String?,
+                ) {
+                    if (!answerProxyAuth(account, handler, authHost)) handler.cancel()
+                }
+            }
+            probe.loadUrl("https://api.ipify.org?format=json")
+        }
+    }
+
+    /**
+     * Answers an HTTP auth challenge with the account's proxy credentials
+     * when the challenge host is that account's proxy host. Returns false
+     * when this isn't our proxy asking (caller then cancels/defaults).
+     */
+    private fun answerProxyAuth(
+        account: Account, handler: HttpAuthHandler, authHost: String?,
+    ): Boolean {
+        if (!account.hasUsableProxy) return false
+        if (account.proxyUsername.isBlank()) return false
+        val hostMatches = authHost != null &&
+            authHost.equals(account.proxyHost.trim().trim('[', ']'), ignoreCase = true)
+        if (!hostMatches) return false
+        handler.proceed(account.proxyUsername, account.proxyPassword)
+        return true
+    }
+
+    // -------------------------------------------------------------- broadcast
+
+    /**
+     * Injects [message] into [account]'s composer and submits, reporting a
+     * Broadcast status token. Loads the account page first if needed and
+     * applies the account's proxy for the duration. Best-effort by nature —
+     * the token says exactly what happened.
+     */
+    fun broadcastTo(
+        context: Context,
+        account: Account,
+        message: String,
+        host: Host,
+        callback: (token: String) -> Unit,
+    ) {
+        val webView = obtain(context, account, host)
+        webView.onResume()
+        applyProxyFor(account) {
+            val diag = diagnostics(account.id)
+            val needsLoad = webView.url.isNullOrBlank() || webView.url == "about:blank"
+            if (needsLoad) {
+                diag.loadStartedAt = System.currentTimeMillis()
+                webView.loadUrl(account.url)
+            }
+            // Wait (bounded) for the page to be usable, then insert + send.
+            var waited = 0L
+            fun attempt() {
+                val ready = diag.pageFinished || diag.commitVisible || diag.progress >= 100
+                if (!ready && waited < 20_000) {
+                    waited += 500
+                    mainHandler.postDelayed({ attempt() }, 500)
+                    return
+                }
+                webView.evaluateJavascript(Broadcast.insertScript(message)) { raw ->
+                    val token = raw?.trim()?.trim('"').orEmpty()
+                    if (token != "filled") {
+                        callback(token.ifBlank { "null" })
+                        return@evaluateJavascript
+                    }
+                    mainHandler.postDelayed({
+                        webView.evaluateJavascript(Broadcast.sendScript()) { sendRaw ->
+                            callback(sendRaw?.trim()?.trim('"')?.ifBlank { "null" } ?: "null")
+                        }
+                    }, 450)
+                }
+            }
+            attempt()
+        }
+    }
+
     // ------------------------------------------------------------------ setup
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(context: Context, account: Account, host: Host): WebView {
         val webView = WebView(context)
+        val diag = diagnostics(account.id)
 
         // Bind the isolated profile BEFORE any navigation or settings use.
         if (multiProfileSupported) {
             runCatching {
                 ProfileStore.getInstance().getOrCreateProfile(account.profileName)
                 WebViewCompat.setProfile(webView, account.profileName)
+                diag.profileBound = true
+                diag.profileError = null
+            }.onFailure { e ->
+                diag.profileBound = false
+                diag.profileError = e.message ?: e.javaClass.simpleName
             }
         }
 
-        val cookieManager = if (multiProfileSupported) {
+        val cookieManager = if (multiProfileSupported && diag.profileBound) {
             runCatching {
                 ProfileStore.getInstance().getOrCreateProfile(account.profileName).cookieManager
             }.getOrNull() ?: CookieManager.getInstance()
@@ -225,24 +557,40 @@ object WebEngine {
             domStorageEnabled = true
             databaseEnabled = true
             loadsImagesAutomatically = true
+            blockNetworkImage = false
+            blockNetworkLoads = false
             mediaPlaybackRequiresUserGesture = false
             setSupportZoom(true)
             builtInZoomControls = true
             displayZoomControls = false
             useWideViewPort = UaPolicy.useWideViewport(account.uaMode)
             loadWithOverviewMode = UaPolicy.useWideViewport(account.uaMode)
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            // Owner-chosen URLs in a browser shell (cleartext already allowed
+            // in the manifest); compatibility mode left some pages half-blank.
+            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             allowFileAccess = false
             allowContentAccess = true
             javaScriptCanOpenWindowsAutomatically = true
             setSupportMultipleWindows(true)
-            safeBrowsingEnabled = true
+            // Safe Browsing's service init can stall first navigation on some
+            // WebView providers; presets are well-known https sites.
+            safeBrowsingEnabled = false
             cacheMode = WebSettings.LOAD_DEFAULT
+            // Rasterise offscreen so a kept-alive account paints instantly
+            // (and at all) when re-attached.
+            offscreenPreRaster = true
         }
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             runCatching { WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, true) }
         }
+        runCatching {
+            // Platform API (26+): keep the renderer important even when the
+            // account is not visible, so switching back is instant.
+            webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+        }
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         applyUa(webView, account, account.url)
+        diag.userAgent = webView.settings.userAgentString
 
         webView.webViewClient = AccountClient(account.id, host)
         webView.webChromeClient = AccountChromeClient(account.id, host)
@@ -254,12 +602,10 @@ object WebEngine {
     }
 
     private fun applyUa(webView: WebView, account: Account, url: String?) {
-        val desired = UaPolicy.resolve(
-            account.uaMode, url,
-            WebSettings.getDefaultUserAgent(webView.context),
-        )
+        val desired = desiredUa(webView, account, url)
         if (webView.settings.userAgentString != desired) {
             webView.settings.userAgentString = desired
+            diagnostics(account.id).userAgent = desired
         }
     }
 
@@ -289,6 +635,7 @@ object WebEngine {
                     val desired = desiredUa(view, account, url)
                     if (view.settings.userAgentString != desired) {
                         view.settings.userAgentString = desired
+                        diagnostics(accountId).userAgent = desired
                         view.loadUrl(url)
                         return true
                     }
@@ -300,6 +647,13 @@ object WebEngine {
         }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+            val diag = diagnostics(accountId)
+            diag.currentUrl = url
+            diag.commitVisible = false
+            diag.pageFinished = false
+            diag.progress = 0
+            if (diag.loadStartedAt == 0L) diag.loadStartedAt = System.currentTimeMillis()
+            host.onLoadStateChanged(accountId)
             // Server redirects can land on Google sign-in without passing
             // through shouldOverrideUrlLoading; catch that here, once per URL.
             val account = accountsById[accountId] ?: return
@@ -308,8 +662,29 @@ object WebEngine {
             if (view.settings.userAgentString != desired && uaReloadedFor.add(url)) {
                 view.stopLoading()
                 view.settings.userAgentString = desired
+                diag.userAgent = desired
+                diag.loadStartedAt = System.currentTimeMillis()
                 view.loadUrl(url)
             }
+        }
+
+        override fun onPageCommitVisible(view: WebView, url: String?) {
+            val diag = diagnostics(accountId)
+            diag.currentUrl = url ?: diag.currentUrl
+            diag.commitVisible = true
+            host.onLoadStateChanged(accountId)
+        }
+
+        override fun onPageFinished(view: WebView, url: String?) {
+            val diag = diagnostics(accountId)
+            diag.currentUrl = url ?: diag.currentUrl
+            diag.pageFinished = true
+            diag.progress = 100
+            host.onLoadStateChanged(accountId)
+        }
+
+        override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+            if (url != null) diagnostics(accountId).currentUrl = url
         }
 
         override fun onReceivedError(
@@ -318,10 +693,43 @@ object WebEngine {
             error: WebResourceError,
         ) {
             if (request.isForMainFrame) {
-                host.onMainFrameError(
-                    accountId,
-                    error.description?.toString() ?: "Page failed to load",
-                )
+                val desc = error.description?.toString() ?: "Page failed to load"
+                diagnostics(accountId).lastError =
+                    "$desc (code ${error.errorCode}) at ${request.url}"
+                host.onMainFrameError(accountId, desc)
+                host.onLoadStateChanged(accountId)
+            }
+        }
+
+        override fun onReceivedHttpError(
+            view: WebView,
+            request: WebResourceRequest,
+            errorResponse: WebResourceResponse,
+        ) {
+            if (request.isForMainFrame) {
+                diagnostics(accountId).lastHttpError =
+                    "HTTP ${errorResponse.statusCode} ${errorResponse.reasonPhrase ?: ""} at ${request.url}"
+                host.onLoadStateChanged(accountId)
+            }
+        }
+
+        override fun onReceivedSslError(
+            view: WebView, handler: SslErrorHandler, error: SslError,
+        ) {
+            // Never silently proceed past a bad certificate — name it.
+            diagnostics(accountId).lastError =
+                "SSL error ${error.primaryError} at ${error.url}"
+            handler.cancel()
+            host.onMainFrameError(accountId, "SSL certificate error — page blocked")
+            host.onLoadStateChanged(accountId)
+        }
+
+        override fun onReceivedHttpAuthRequest(
+            view: WebView, handler: HttpAuthHandler, authHost: String?, realm: String?,
+        ) {
+            val account = accountsById[accountId]
+            if (account == null || !answerProxyAuth(account, handler, authHost)) {
+                handler.cancel()
             }
         }
 
@@ -332,9 +740,17 @@ object WebEngine {
             // Renderer died (usually OOM with several accounts alive).
             // Drop the corpse; the account reloads fresh on next open and
             // its profile/session is untouched.
+            val diag = diagnostics(accountId)
+            diag.rendererRestarts++
+            diag.commitVisible = false
+            diag.pageFinished = false
+            diag.progress = 0
+            diag.lastError = "Renderer process died (crash=${detail.didCrash()})"
             alive.remove(accountId)
+            visibleIds.remove(accountId)
             runCatching { view.destroy() }
             host.onRendererGone(accountId)
+            host.onLoadStateChanged(accountId)
             return true
         }
     }
@@ -345,6 +761,7 @@ object WebEngine {
     ) : WebChromeClient() {
 
         override fun onProgressChanged(view: WebView, newProgress: Int) {
+            diagnostics(accountId).progress = newProgress
             host.onProgress(accountId, newProgress)
         }
 
@@ -385,8 +802,11 @@ object WebEngine {
                 databaseEnabled = true
                 setSupportMultipleWindows(true)
                 javaScriptCanOpenWindowsAutomatically = true
+                safeBrowsingEnabled = false
+                offscreenPreRaster = true
                 userAgentString = view.settings.userAgentString
             }
+            popup.setLayerType(View.LAYER_TYPE_HARDWARE, null)
             popup.webViewClient = AccountClient(accountId, host)
             popup.webChromeClient = object : WebChromeClient() {
                 override fun onCloseWindow(window: WebView) {
@@ -395,6 +815,14 @@ object WebEngine {
                 override fun onProgressChanged(v: WebView, p: Int) {
                     host.onProgress(accountId, p)
                 }
+                override fun onPermissionRequest(request: PermissionRequest) {
+                    host.onWebPermissionRequest(request)
+                }
+                override fun onShowFileChooser(
+                    webView: WebView,
+                    filePathCallback: ValueCallback<Array<Uri>?>,
+                    fileChooserParams: FileChooserParams,
+                ): Boolean = host.onShowFileChooser(fileChooserParams, filePathCallback)
             }
             val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
             transport.webView = popup

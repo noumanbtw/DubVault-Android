@@ -20,11 +20,24 @@ enum class UaMode {
     }
 }
 
+/** Proxy protocol for an account's optional proxy (see ProxyPolicy). */
+enum class ProxyType {
+    HTTP,
+    SOCKS5;
+
+    companion object {
+        fun fromName(name: String?): ProxyType =
+            values().firstOrNull { it.name == name } ?: HTTP
+    }
+}
+
 /**
  * One account card. The account's actual login session (cookies, storage)
  * lives in its own AndroidX WebKit profile named [profileName] — this record
- * only holds display/routing metadata. MuseDesk never sees or stores
+ * only holds display/routing metadata. MuseDesk never sees or stores site
  * credentials; the owner signs in himself inside the account's WebView.
+ * (Proxy credentials, if the owner sets them, live only in this app-private
+ * record and are used solely to answer that proxy's auth challenge.)
  */
 data class Account(
     val id: String = UUID.randomUUID().toString(),
@@ -36,7 +49,20 @@ data class Account(
     val uaMode: UaMode = UaMode.AUTO,
     val createdAt: Long = System.currentTimeMillis(),
     val lastOpenedAt: Long = 0L,
+    // Optional per-account proxy. Android applies proxy settings app-wide,
+    // so MuseDesk applies the ACTIVE account's proxy while it is in use
+    // (see ProxyPolicy / WebEngine.applyProxyFor).
+    val proxyEnabled: Boolean = false,
+    val proxyType: ProxyType = ProxyType.HTTP,
+    val proxyHost: String = "",
+    val proxyPort: Int = 0,
+    val proxyUsername: String = "",
+    val proxyPassword: String = "",
 ) {
+    /** True when the proxy fields form a usable proxy (see ProxyPolicy). */
+    val hasUsableProxy: Boolean
+        get() = proxyEnabled && ProxyPolicy.isValidHost(proxyHost) &&
+            ProxyPolicy.isValidPort(proxyPort)
     /** Stable WebView profile name for this account (survives renames). */
     val profileName: String get() = "musedesk_" + id.replace("-", "")
 
@@ -63,6 +89,12 @@ data class Account(
         "uaMode" to uaMode.name,
         "createdAt" to createdAt,
         "lastOpenedAt" to lastOpenedAt,
+        "proxyEnabled" to proxyEnabled,
+        "proxyType" to proxyType.name,
+        "proxyHost" to proxyHost,
+        "proxyPort" to proxyPort,
+        "proxyUsername" to proxyUsername,
+        "proxyPassword" to proxyPassword,
     )
 
     companion object {
@@ -81,6 +113,13 @@ data class Account(
                 uaMode = UaMode.fromName(map["uaMode"] as? String),
                 createdAt = (map["createdAt"] as? Number)?.toLong() ?: 0L,
                 lastOpenedAt = (map["lastOpenedAt"] as? Number)?.toLong() ?: 0L,
+                // Proxy fields default off/empty for v0.1.0 records.
+                proxyEnabled = map["proxyEnabled"] as? Boolean ?: false,
+                proxyType = ProxyType.fromName(map["proxyType"] as? String),
+                proxyHost = (map["proxyHost"] as? String) ?: "",
+                proxyPort = (map["proxyPort"] as? Number)?.toInt() ?: 0,
+                proxyUsername = (map["proxyUsername"] as? String) ?: "",
+                proxyPassword = (map["proxyPassword"] as? String) ?: "",
             )
         }
     }

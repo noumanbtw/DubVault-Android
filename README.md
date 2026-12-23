@@ -1,5 +1,3 @@
-> **Route B note (2026-12-22):** this repo formerly built DubVault Android (parked at the owner's order; code preserved in git history up to commit 099d98b and locally). It now builds **MuseDesk Android**. The pc/ folder is DubVault's PC package, kept untouched.
-
 # MuseDesk for Android
 
 A multi-account studio for Muse AI and other web AIs — the Android
