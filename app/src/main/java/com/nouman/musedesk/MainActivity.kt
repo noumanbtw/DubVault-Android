@@ -660,11 +660,15 @@ class MainActivity : Activity(), WebEngine.Host {
         // Proxy first, then load — the first request must already be routed.
         WebEngine.applyProxyFor(account)
 
-        val column = vBox().apply { setBackgroundColor(p.canvas) }
+        val column = vBox().apply {
+            setBackgroundColor(p.canvas)
+            weightSum = 1f
+        }
 
         val topBar = hBox().apply {
             setBackgroundColor(p.page)
             setPaddingDp(8, 10, 10, 10)
+            minimumHeight = dp(56)
             addView(
                 text("‹", 28f, p.accent, Folio.sans, Gravity.CENTER).apply {
                     setPaddingDp(10, 2, 12, 4)
@@ -755,7 +759,13 @@ class MainActivity : Activity(), WebEngine.Host {
         )
 
         column.addView(hairline(), matchWrapParams())
-        column.addView(switcherBar(account), matchWrapParams())
+        // Explicit switcher height: wrap-content siblings must never be
+        // able to starve the weighted stage (owner v0.2.3: stage 720x0,
+        // switcher invisible — the column collapsed around the header).
+        column.addView(
+            switcherBar(account),
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(64)),
+        )
 
         setScreen(column, Screen.ACCOUNT)
         WebEngine.setVisible(setOf(account.id))
@@ -921,11 +931,15 @@ class MainActivity : Activity(), WebEngine.Host {
         // Proxy is app-wide: the top account's setting wins in split view.
         WebEngine.applyProxyFor(top)
 
-        val column = vBox().apply { setBackgroundColor(p.canvas) }
+        val column = vBox().apply {
+            setBackgroundColor(p.canvas)
+            weightSum = 1f
+        }
 
         val topBar = hBox().apply {
             setBackgroundColor(p.page)
             setPaddingDp(8, 10, 10, 10)
+            minimumHeight = dp(56)
             addView(
                 text("‹", 28f, p.accent, Folio.sans, Gravity.CENTER).apply {
                     setPaddingDp(10, 2, 12, 4)
@@ -1015,7 +1029,10 @@ class MainActivity : Activity(), WebEngine.Host {
 
     private fun splitPane(account: Account): View {
         val p = palette
-        val pane = vBox().apply { setBackgroundColor(p.page) }
+        val pane = vBox().apply {
+            setBackgroundColor(p.page)
+            weightSum = 1f
+        }
         val bar = hBox().apply {
             setPaddingDp(10, 7, 8, 7)
             addView(avatar(account, 26), wrapParams())
@@ -1229,6 +1246,7 @@ class MainActivity : Activity(), WebEngine.Host {
         }
         val card = vBox().apply {
             background = roundedBg(p.page, dp(20).toFloat(), p.hairline)
+            weightSum = 1f
             val bar = hBox().apply {
                 setPaddingDp(16, 12, 10, 12)
                 addView(
@@ -1262,11 +1280,16 @@ class MainActivity : Activity(), WebEngine.Host {
             ),
         )
         popupOverlay = overlay
-        // Zero-size guard (v0.2.3): a popup laid out at 0x0 paints blank.
+        // Zero-size guard: a popup laid out at zero height paints blank.
+        // Repair the params chain, don't just requestLayout (v0.2.4).
         popup.post {
             if (popup.width <= 0 || popup.height <= 0) {
-                overlay.requestLayout()
-                popup.requestLayout()
+                WebEngine.repairLayout(popup)
+                popup.postDelayed({
+                    if (popup.width <= 0 || popup.height <= 0) {
+                        WebEngine.pinStageHeight(popup)
+                    }
+                }, 1_500)
             }
         }
     }

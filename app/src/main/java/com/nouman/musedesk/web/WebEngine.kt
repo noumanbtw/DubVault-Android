@@ -12,6 +12,8 @@ import android.os.Looper
 import android.os.Message
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
@@ -100,6 +102,8 @@ object WebEngine {
         var loadedAtZeroSize: Boolean = false,
         /** Last zero-size guard intervention, for Diagnostics. */
         var layoutGuard: String? = null,
+        /** Sizes of the WebView's ancestor chain, for Diagnostics. */
+        var ancestorSizes: String? = null,
         /** Last ~20 page console messages — JS boot errors land here. */
         val consoleLog: ConsoleLog = ConsoleLog(),
     ) {
@@ -120,6 +124,7 @@ object WebEngine {
             append("Native view: ${viewWidth}×${viewHeight}" +
                 (if (loadedAtZeroSize) " · page loaded at 0×0 (will reload on show)" else "") + "\n")
             layoutGuard?.let { append("Layout guard: $it\n") }
+            ancestorSizes?.let { append("Ancestors: $it\n") }
             lastError?.let { append("Last error: $it\n") }
             lastHttpError?.let { append("Last HTTP error: $it\n") }
             userAgent?.let { append("User agent: $it\n") }
@@ -206,14 +211,16 @@ object WebEngine {
             diag.viewWidth = webView.width
             diag.viewHeight = webView.height
             if (webView.width <= 0 || webView.height <= 0) {
-                // v0.2.3 root cause: a page loaded into a 0x0 WebView keeps
-                // a 0x0 viewport on this provider — blank beige at 100%.
-                // Never load at zero size: force a relayout and retry once
-                // the view actually has bounds.
+                // Owner evidence (v0.2.3): Native view 720x0 — width fine,
+                // HEIGHT zero, page fully loaded into a zero-height
+                // viewport = blank beige. Never load at zero size, and
+                // don't just log it: REPAIR the LayoutParams chain
+                // (WebView fill-parent, stage weighted fill), then retry
+                // once the view actually has bounds.
                 diag.layoutGuard =
-                    "view ${webView.width}x${webView.height} after attach — forced relayout, load deferred"
-                (webView.parent as? ViewGroup)?.requestLayout()
-                webView.requestLayout()
+                    "view ${webView.width}x${webView.height} after attach — params repaired, load deferred"
+                diag.ancestorSizes = ancestorChain(webView)
+                repairLayout(webView)
                 var retried = false
                 fun retry() {
                     if (retried) return
@@ -232,14 +239,18 @@ object WebEngine {
                     }
                 }
                 webView.addOnLayoutChangeListener(listener)
-                // Bounded fallback: if layout never delivers bounds, size
-                // the view manually to the display and load anyway.
+                // Bounded fallback: if layout STILL delivers zero height,
+                // pin the stage to an explicit pixel height (3/4 of the
+                // display) and manually measure/layout the WebView so the
+                // page boots with a real viewport no matter what the
+                // container measure pass decides.
                 mainHandler.postDelayed({
                     webView.removeOnLayoutChangeListener(listener)
                     if (!retried && (webView.width <= 0 || webView.height <= 0)) {
                         diag.layoutGuard =
-                            "still 0x0 after relayout — manually sized to display"
-                        ensureSized(webView)
+                            "still ${webView.width}x${webView.height} after repair — stage pinned to explicit height"
+                        diag.ancestorSizes = ancestorChain(webView)
+                        pinStageHeight(webView)
                     }
                     retry()
                 }, 1_500)
@@ -280,8 +291,13 @@ object WebEngine {
     fun ensureSized(webView: WebView): Boolean {
         if (webView.width > 0 && webView.height > 0) return true
         if (webView.parent != null) {
-            (webView.parent as? ViewGroup)?.requestLayout()
-            webView.requestLayout()
+            // Attached but collapsed (owner: 720x0): repair the params
+            // chain and, if that alone doesn't size it synchronously,
+            // pin the stage to an explicit height + manual layout.
+            repairLayout(webView)
+            if (webView.width <= 0 || webView.height <= 0) {
+                pinStageHeight(webView)
+            }
             return webView.width > 0 && webView.height > 0
         }
         val dm = webView.context.resources.displayMetrics
@@ -295,12 +311,103 @@ object WebEngine {
         return webView.width > 0 && webView.height > 0
     }
 
+    /**
+     * Rewrite the LayoutParams chain so the WebView cannot collapse:
+     * WebView fills its stage; the stage takes all remaining height in
+     * its (vertical LinearLayout) parent via weight. Then requestLayout
+     * up the whole ancestor chain. Safe to call when params already look
+     * correct — the owner's phone collapsed a textbook-correct chain
+     * (720x0), so the guard rewrites rather than trusts.
+     */
+    fun repairLayout(webView: WebView) {
+        val stage = webView.parent as? ViewGroup
+        webView.layoutParams = when (stage) {
+            is LinearLayout -> LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
+            )
+            else -> FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        val column = stage?.parent as? ViewGroup
+        if (stage != null && column is LinearLayout) {
+            stage.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f,
+            )
+            if (column.weightSum <= 0f) column.weightSum = 1f
+        }
+        var v: View? = webView
+        while (v != null) {
+            v.requestLayout()
+            v = v.parent as? View
+        }
+    }
+
+    /**
+     * Last-resort sizing when the container measure pass still delivers
+     * zero height: pin the stage to an explicit pixel height (3/4 of
+     * the display — header + switcher keep the rest) and manually
+     * measure/layout the WebView to real bounds so the page viewport
+     * is non-zero even before the next layout pass.
+     */
+    fun pinStageHeight(webView: WebView) {
+        val dm = webView.context.resources.displayMetrics
+        val w = dm.widthPixels.coerceAtLeast(1)
+        val h = (dm.heightPixels * 3 / 4).coerceAtLeast(1)
+        val stage = webView.parent as? ViewGroup
+        val column = stage?.parent as? ViewGroup
+        if (stage != null && column is LinearLayout) {
+            stage.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, h,
+            )
+        } else if (stage != null) {
+            stage.layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, h,
+            )
+        }
+        webView.layoutParams = when (stage) {
+            is LinearLayout -> LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, h,
+            )
+            else -> FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+        var v: View? = webView
+        while (v != null) {
+            v.requestLayout()
+            v = v.parent as? View
+        }
+        webView.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+        )
+        webView.layout(0, 0, w, h)
+    }
+
+    /** "stage 720x0 · column 720x156 · root 720x1560" for Diagnostics. */
+    fun ancestorChain(webView: WebView): String {
+        val names = listOf("stage", "column", "root", "decor")
+        val parts = mutableListOf<String>()
+        var v = webView.parent as? View
+        var i = 0
+        while (v != null && i < names.size) {
+            parts += "${names[i]} ${v.width}x${v.height}"
+            v = v.parent as? View
+            i++
+        }
+        return if (parts.isEmpty()) "(detached)" else parts.joinToString(" · ")
+    }
+
     /** Refresh the native view size recorded for Diagnostics. */
     fun refreshViewSize(accountId: String) {
         val webView = alive[accountId] ?: return
         val diag = diagnostics(accountId)
         diag.viewWidth = webView.width
         diag.viewHeight = webView.height
+        diag.ancestorSizes = ancestorChain(webView)
     }
 
     /** Force (re)load of the account's home address. */
