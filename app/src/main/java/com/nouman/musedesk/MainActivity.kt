@@ -116,7 +116,7 @@ class MainActivity : Activity(), WebEngine.Host {
         var url: String = ""
         var preset: UrlPreset? = null
         var color: String = Account.DEFAULT_COLOR
-        var uaMode: UaMode = UaMode.AUTO
+        var uaMode: UaMode = UaMode.MOBILE
         var proxyEnabled: Boolean = false
         var proxyType: ProxyType = ProxyType.HTTP
         var proxyHost: String = ""
@@ -175,6 +175,8 @@ class MainActivity : Activity(), WebEngine.Host {
         val storeFile = File(filesDir, "accounts.json")
         store = AccountStore(storeFile)
         val firstRun = !storeFile.exists()
+        // Read before any persist(): saving stamps the current schema.
+        val storedSchemaVersion = store.loadSchemaVersion()
         accounts.addAll(store.load())
         if (firstRun && accounts.isEmpty()) {
             accounts.add(
@@ -183,6 +185,7 @@ class MainActivity : Activity(), WebEngine.Host {
                     url = "https://muse.ai",
                     presetLabel = "Muse AI",
                     colorHex = "#2F5D46",
+                    uaMode = UaMode.MOBILE,
                 )
             )
             persist()
@@ -191,6 +194,7 @@ class MainActivity : Activity(), WebEngine.Host {
         root = FrameLayout(this)
         setContentView(root)
         showHome()
+        maybePromptIdentityReset(storedSchemaVersion)
 
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
@@ -260,6 +264,36 @@ class MainActivity : Activity(), WebEngine.Host {
     }
 
     private fun persist() = store.save(accounts)
+
+    /**
+     * One-time upgrade prompt (schema v1 -> v2): accounts saved by
+     * v<=0.2.0 with Desktop identity render blank/tiny at phone width,
+     * and a stored DESKTOP cannot be told apart from an accidental tap on
+     * the ⋮ menu's first item — so ask once, never silently override.
+     * Either answer persists (stamping schema v2), so it never re-asks.
+     */
+    private fun maybePromptIdentityReset(storedSchemaVersion: Int) {
+        if (!AccountStore.needsIdentityPrompt(storedSchemaVersion, accounts)) return
+        val count = accounts.count { it.uaMode == UaMode.DESKTOP }
+        AlertDialog.Builder(this)
+            .setTitle("Switch to Mobile identity?")
+            .setMessage(
+                "$count account(s) are set to Desktop browser identity, which " +
+                    "can render blank or tiny on a phone. Switch them to Mobile? " +
+                    "Desktop stays available any time in Edit or the ⋮ menu."
+            )
+            .setPositiveButton("Switch to Mobile") { _, _ ->
+                val updated = AccountStore.resetDesktopToMobile(accounts)
+                accounts.clear()
+                accounts.addAll(updated)
+                persist()
+                showHome()
+                toast("Accounts switched to Mobile identity")
+            }
+            .setNegativeButton("Keep Desktop") { _, _ -> persist() }
+            .setCancelable(false)
+            .show()
+    }
 
     private fun currentAccount(): Account? =
         accounts.firstOrNull { it.id == currentAccountId }
@@ -799,7 +833,7 @@ class MainActivity : Activity(), WebEngine.Host {
 
     private fun toggleDesktopSite(account: Account) {
         val updated = account.copy(
-            uaMode = if (account.uaMode == UaMode.DESKTOP) UaMode.AUTO else UaMode.DESKTOP
+            uaMode = if (account.uaMode == UaMode.DESKTOP) UaMode.MOBILE else UaMode.DESKTOP
         )
         val idx = accounts.indexOfFirst { it.id == account.id }
         if (idx >= 0) accounts[idx] = updated
@@ -1245,7 +1279,7 @@ class MainActivity : Activity(), WebEngine.Host {
                     URL_PRESETS.firstOrNull { it.label == label }
                 }
                 color = existing?.colorHex ?: Account.DEFAULT_COLOR
-                uaMode = existing?.uaMode ?: UaMode.AUTO
+                uaMode = existing?.uaMode ?: UaMode.MOBILE
                 proxyEnabled = existing?.proxyEnabled ?: false
                 proxyType = existing?.proxyType ?: ProxyType.HTTP
                 proxyHost = existing?.proxyHost ?: ""
@@ -1385,8 +1419,8 @@ class MainActivity : Activity(), WebEngine.Host {
         column.addView(eyebrow("BROWSER IDENTITY"), matchWrapParams().margins(this, t = 22, b = 10))
         val uaRow = hBox()
         val uaOptions = listOf(
+            UaMode.MOBILE to "Mobile ✓ recommended",
             UaMode.AUTO to "Auto",
-            UaMode.MOBILE to "Mobile",
             UaMode.DESKTOP to "Desktop",
         )
         for ((mode, label) in uaOptions) {
@@ -1402,9 +1436,11 @@ class MainActivity : Activity(), WebEngine.Host {
         column.addView(uaRow, matchWrapParams())
         column.addView(
             text(
-                "Auto presents as mobile Chrome, switching to Firefox on Google " +
-                    "sign-in pages so Google accepts the login. Desktop asks sites " +
-                    "for their full desktop layout.",
+                "Mobile (recommended) presents as mobile Chrome so sites render " +
+                    "their phone layout. Auto is Mobile plus a Firefox identity on " +
+                    "Google sign-in pages so Google accepts the login. Desktop asks " +
+                    "for the full desktop layout — on a phone it can render tiny " +
+                    "or blank, so only use it if a site truly needs it.",
                 12.5f, p.tertiary, Folio.sans,
             ).apply { setLineSpacing(0f, 1.35f) },
             matchWrapParams().margins(this, t = 10),

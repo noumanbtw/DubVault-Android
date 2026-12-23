@@ -64,9 +64,6 @@ object UaPolicy {
         }
     }
 
-    /** Whether pages should get a wide (desktop) viewport in this mode. */
-    fun useWideViewport(mode: UaMode): Boolean = mode == UaMode.DESKTOP
-
     private fun hostOf(url: String): String? {
         val afterScheme = url.substringAfter("://", "")
         if (afterScheme.isEmpty()) return null

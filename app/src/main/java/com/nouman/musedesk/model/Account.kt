@@ -4,19 +4,23 @@ import java.util.UUID
 
 /** How the account's WebView presents itself to sites. */
 enum class UaMode {
+    /** Always the mobile Chrome UA, even on Google sign-in pages.
+     *  This is the DEFAULT for every account: MuseDesk Android is a phone
+     *  app, and desktop layouts render blank/tiny at phone width
+     *  (owner's v0.2.0 Diagnostics: desktop UA, page painted, screen blank). */
+    MOBILE,
+
     /** Mobile Chrome UA normally; Firefox UA on Google sign-in pages
      *  (muse-desk's "smart" switching — Google blocks embedded-browser UAs). */
     AUTO,
 
-    /** Always the mobile Chrome UA, even on Google sign-in pages. */
-    MOBILE,
-
-    /** Desktop Chrome UA (desktop layout); Firefox UA on Google sign-in. */
+    /** Desktop Chrome UA (desktop layout); Firefox UA on Google sign-in.
+     *  Explicit opt-in only — never a default. */
     DESKTOP;
 
     companion object {
         fun fromName(name: String?): UaMode =
-            values().firstOrNull { it.name == name } ?: AUTO
+            values().firstOrNull { it.name == name } ?: MOBILE
     }
 }
 
@@ -46,7 +50,7 @@ data class Account(
     /** Label of the preset this was created from, or null for custom URLs. */
     val presetLabel: String? = null,
     val colorHex: String = DEFAULT_COLOR,
-    val uaMode: UaMode = UaMode.AUTO,
+    val uaMode: UaMode = UaMode.MOBILE,
     val createdAt: Long = System.currentTimeMillis(),
     val lastOpenedAt: Long = 0L,
     // Optional per-account proxy. Android applies proxy settings app-wide,

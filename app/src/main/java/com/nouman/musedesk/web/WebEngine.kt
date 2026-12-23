@@ -245,8 +245,7 @@ object WebEngine {
         val webView = alive[account.id] ?: return
         val url = webView.url ?: account.url
         applyUa(webView, account, url)
-        webView.settings.useWideViewPort = UaPolicy.useWideViewport(account.uaMode)
-        webView.settings.loadWithOverviewMode = UaPolicy.useWideViewport(account.uaMode)
+        applyViewport(webView)
         webView.reload()
     }
 
@@ -563,8 +562,12 @@ object WebEngine {
             setSupportZoom(true)
             builtInZoomControls = true
             displayZoomControls = false
-            useWideViewPort = UaPolicy.useWideViewport(account.uaMode)
-            loadWithOverviewMode = UaPolicy.useWideViewport(account.uaMode)
+            // Wide viewport + overview in EVERY identity mode: the page's
+            // viewport meta is honoured (mobile layout at device width),
+            // and a desktop layout scales to fit the phone width instead
+            // of rendering off-scale/invisible (v0.2.0 blank beige).
+            useWideViewPort = true
+            loadWithOverviewMode = true
             // Owner-chosen URLs in a browser shell (cleartext already allowed
             // in the manifest); compatibility mode left some pages half-blank.
             mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
@@ -589,6 +592,7 @@ object WebEngine {
             webView.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
         }
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        webView.setInitialScale(0)
         applyUa(webView, account, account.url)
         diag.userAgent = webView.settings.userAgentString
 
@@ -599,6 +603,21 @@ object WebEngine {
             host.onDownload(acct, url, userAgent, contentDisposition, mimeType)
         }
         return webView
+    }
+
+    /**
+     * Viewport correctness in both identity modes: wide viewport honours
+     * the page's viewport meta; overview mode scales wide (desktop) pages
+     * to fit the phone width. Pinch zoom stays available via built-in
+     * zoom controls (on-screen +/- hidden). Initial scale 0 = WebView
+     * default (fit-to-width), never a fixed zoom.
+     */
+    private fun applyViewport(webView: WebView) {
+        webView.settings.useWideViewPort = true
+        webView.settings.loadWithOverviewMode = true
+        webView.settings.builtInZoomControls = true
+        webView.settings.displayZoomControls = false
+        webView.setInitialScale(0)
     }
 
     private fun applyUa(webView: WebView, account: Account, url: String?) {

@@ -75,7 +75,34 @@ class AccountStoreTest {
         val decoded = AccountStore.decode(text)
         assertEquals(1, decoded.size)
         assertEquals("Ok", decoded[0].name)
-        assertEquals(UaMode.AUTO, decoded[0].uaMode)
+        // Missing uaMode defaults to Mobile (v0.2.1), never Desktop.
+        assertEquals(UaMode.MOBILE, decoded[0].uaMode)
+    }
+
+    @Test
+    fun identityMigrationPromptAndReset() {
+        val accounts = sample() // one AUTO, one DESKTOP
+        // Pre-v2 store holding a Desktop account -> prompt once.
+        assertTrue(AccountStore.needsIdentityPrompt(1, accounts))
+        // Already-migrated store -> never re-ask.
+        assertFalse(AccountStore.needsIdentityPrompt(2, accounts))
+        assertFalse(AccountStore.needsIdentityPrompt(AccountStore.SCHEMA_VERSION, accounts))
+        // No Desktop accounts -> nothing to prompt about.
+        assertFalse(AccountStore.needsIdentityPrompt(1, accounts.take(1)))
+        assertFalse(AccountStore.needsIdentityPrompt(1, emptyList()))
+
+        // Reset touches DESKTOP only; AUTO/MOBILE and identity fields stay.
+        val reset = AccountStore.resetDesktopToMobile(accounts)
+        assertEquals(UaMode.AUTO, reset[0].uaMode)
+        assertEquals(UaMode.MOBILE, reset[1].uaMode)
+        assertEquals(accounts[1].id, reset[1].id)
+        assertEquals(accounts[1].profileName, reset[1].profileName)
+
+        // Schema version reading: explicit, missing, garbage.
+        assertEquals(1, AccountStore.schemaVersionOf("""{"version":1,"accounts":[]}"""))
+        assertEquals(2, AccountStore.schemaVersionOf(AccountStore.encode(accounts)))
+        assertEquals(1, AccountStore.schemaVersionOf("{}"))
+        assertEquals(1, AccountStore.schemaVersionOf("not json"))
     }
 
     @Test

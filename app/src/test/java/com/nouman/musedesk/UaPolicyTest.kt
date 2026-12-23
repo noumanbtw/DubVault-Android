@@ -1,5 +1,6 @@
 package com.nouman.musedesk
 
+import com.nouman.musedesk.model.Account
 import com.nouman.musedesk.model.UaMode
 import com.nouman.musedesk.model.UaPolicy
 import org.junit.Assert.assertEquals
@@ -74,8 +75,31 @@ class UaPolicyTest {
             UaPolicy.FIREFOX_UA,
             UaPolicy.resolve(UaMode.DESKTOP, "https://accounts.google.com/signin", stockWebViewUa),
         )
-        assertTrue(UaPolicy.useWideViewport(UaMode.DESKTOP))
-        assertFalse(UaPolicy.useWideViewport(UaMode.AUTO))
-        assertFalse(UaPolicy.useWideViewport(UaMode.MOBILE))
+    }
+
+    @Test
+    fun mobileIsTheDefaultIdentity() {
+        // New accounts (incl. the seeded Muse account and every preset,
+        // which create plain Accounts) default to Mobile — Desktop is
+        // explicit opt-in only (v0.2.0 blank-page root cause).
+        assertEquals(UaMode.MOBILE, Account(name = "Muse 1", url = "https://muse.ai").uaMode)
+        assertEquals(
+            UaMode.MOBILE,
+            Account(name = "Muse AI", url = "https://muse.ai", presetLabel = "Muse AI").uaMode,
+        )
+        // Unknown/missing stored values fall back to Mobile, never Desktop.
+        assertEquals(UaMode.MOBILE, UaMode.fromName(null))
+        assertEquals(UaMode.MOBILE, UaMode.fromName("nonsense"))
+        assertEquals(UaMode.DESKTOP, UaMode.fromName("DESKTOP"))
+    }
+
+    @Test
+    fun autoResolvesToMobileUaOnNormalPages() {
+        // Existing Auto accounts must present the mobile UA (not Desktop)
+        // everywhere except Google sign-in endpoints.
+        val mobile = UaPolicy.cleanMobileUa(stockWebViewUa)
+        assertEquals(mobile, UaPolicy.resolve(UaMode.AUTO, "https://muse.ai", stockWebViewUa))
+        assertEquals(mobile, UaPolicy.resolve(UaMode.AUTO, "https://chatgpt.com", stockWebViewUa))
+        assertEquals(mobile, UaPolicy.resolve(UaMode.MOBILE, "https://muse.ai", stockWebViewUa))
     }
 }
