@@ -93,6 +93,13 @@ object WebEngine {
         var lastHttpError: String? = null,
         var rendererRestarts: Int = 0,
         var userAgent: String? = null,
+        /** Native WebView size at last check — 0x0 here = blank page. */
+        var viewWidth: Int = 0,
+        var viewHeight: Int = 0,
+        /** Page was loaded while the WebView had no size (detached preload). */
+        var loadedAtZeroSize: Boolean = false,
+        /** Last zero-size guard intervention, for Diagnostics. */
+        var layoutGuard: String? = null,
         /** Last ~20 page console messages — JS boot errors land here. */
         val consoleLog: ConsoleLog = ConsoleLog(),
     ) {
@@ -110,6 +117,9 @@ object WebEngine {
             append("Proxy: ${ProxyPolicy.describe(account)}" +
                 (if (proxySupported) "" else " (proxy override NOT supported by this WebView)") + "\n")
             append("Renderer restarts: $rendererRestarts\n")
+            append("Native view: ${viewWidth}×${viewHeight}" +
+                (if (loadedAtZeroSize) " · page loaded at 0×0 (will reload on show)" else "") + "\n")
+            layoutGuard?.let { append("Layout guard: $it\n") }
             lastError?.let { append("Last error: $it\n") }
             lastHttpError?.let { append("Last HTTP error: $it\n") }
             userAgent?.let { append("User agent: $it\n") }
@@ -193,11 +203,63 @@ object WebEngine {
         val webView = alive[account.id] ?: return
         val diag = diagnostics(account.id)
         webView.post {
+            diag.viewWidth = webView.width
+            diag.viewHeight = webView.height
+            if (webView.width <= 0 || webView.height <= 0) {
+                // v0.2.3 root cause: a page loaded into a 0x0 WebView keeps
+                // a 0x0 viewport on this provider — blank beige at 100%.
+                // Never load at zero size: force a relayout and retry once
+                // the view actually has bounds.
+                diag.layoutGuard =
+                    "view ${webView.width}x${webView.height} after attach — forced relayout, load deferred"
+                (webView.parent as? ViewGroup)?.requestLayout()
+                webView.requestLayout()
+                var retried = false
+                fun retry() {
+                    if (retried) return
+                    retried = true
+                    ensureLoaded(account)
+                }
+                val listener = object : View.OnLayoutChangeListener {
+                    override fun onLayoutChange(
+                        v: View, l: Int, t: Int, r: Int, b: Int,
+                        ol: Int, ot: Int, orr: Int, ob: Int,
+                    ) {
+                        if (r - l > 0 && b - t > 0) {
+                            v.removeOnLayoutChangeListener(this)
+                            retry()
+                        }
+                    }
+                }
+                webView.addOnLayoutChangeListener(listener)
+                // Bounded fallback: if layout never delivers bounds, size
+                // the view manually to the display and load anyway.
+                mainHandler.postDelayed({
+                    webView.removeOnLayoutChangeListener(listener)
+                    if (!retried && (webView.width <= 0 || webView.height <= 0)) {
+                        diag.layoutGuard =
+                            "still 0x0 after relayout — manually sized to display"
+                        ensureSized(webView)
+                    }
+                    retry()
+                }, 1_500)
+                return@post
+            }
             val url = webView.url
             when {
                 url.isNullOrBlank() || url == "about:blank" -> {
                     diag.loadStartedAt = System.currentTimeMillis()
+                    diag.loadedAtZeroSize = false
                     webView.loadUrl(account.url)
+                }
+                diag.loadedAtZeroSize -> {
+                    // Page booted into a 0x0 viewport (detached preload /
+                    // broadcast load): reload now that the view has size.
+                    diag.loadedAtZeroSize = false
+                    diag.loadStartedAt = System.currentTimeMillis()
+                    diag.progress = 0
+                    diag.commitVisible = false
+                    webView.reload()
                 }
                 !diag.commitVisible && diag.progress >= 100 &&
                     System.currentTimeMillis() - diag.loadStartedAt > 4_000 -> {
@@ -210,6 +272,37 @@ object WebEngine {
         }
     }
 
+    /**
+     * Gives a detached WebView real bounds (display size) so a page loaded
+     * offscreen (broadcast) boots with a real viewport instead of 0x0.
+     * No-op when the view already has size. Returns true if now sized.
+     */
+    fun ensureSized(webView: WebView): Boolean {
+        if (webView.width > 0 && webView.height > 0) return true
+        if (webView.parent != null) {
+            (webView.parent as? ViewGroup)?.requestLayout()
+            webView.requestLayout()
+            return webView.width > 0 && webView.height > 0
+        }
+        val dm = webView.context.resources.displayMetrics
+        val w = dm.widthPixels.coerceAtLeast(1)
+        val h = dm.heightPixels.coerceAtLeast(1)
+        webView.measure(
+            View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
+        )
+        webView.layout(0, 0, w, h)
+        return webView.width > 0 && webView.height > 0
+    }
+
+    /** Refresh the native view size recorded for Diagnostics. */
+    fun refreshViewSize(accountId: String) {
+        val webView = alive[accountId] ?: return
+        val diag = diagnostics(accountId)
+        diag.viewWidth = webView.width
+        diag.viewHeight = webView.height
+    }
+
     /** Force (re)load of the account's home address. */
     fun loadHome(account: Account) {
         val webView = alive[account.id] ?: return
@@ -218,6 +311,11 @@ object WebEngine {
         diag.commitVisible = false
         diag.pageFinished = false
         diag.lastError = null
+        // Never boot a page at 0x0 (v0.2.3): size a detached view first,
+        // and remember if it still had no bounds so ensureLoaded reloads
+        // it once shown with real size.
+        ensureSized(webView)
+        diag.loadedAtZeroSize = webView.width <= 0 || webView.height <= 0
         webView.loadUrl(account.url)
     }
 
@@ -237,15 +335,18 @@ object WebEngine {
         }
     }
 
-    /** Warm up an account offscreen (home-screen idle preload). */
+    /**
+     * Warm up an account offscreen (home-screen idle preload): create and
+     * profile-bind the WebView ONLY. v0.2.3: this used to also loadUrl()
+     * while detached and onPause() — the page booted into a 0x0 viewport
+     * and this phone's WebView provider never recovered a real viewport
+     * after attach (owner Diagnostics: viewport 0x0, blank beige at
+     * 100%). The first load now happens in [ensureLoaded], attached and
+     * sized.
+     */
     fun preload(context: Context, account: Account, host: Host) {
         if (alive.containsKey(account.id)) return
-        val webView = obtain(context, account, host)
-        // Offscreen load is fine for preload; ensureLoaded() on show will
-        // revive it if it never painted.
-        diagnostics(account.id).loadStartedAt = System.currentTimeMillis()
-        webView.loadUrl(account.url)
-        webView.onPause()
+        obtain(context, account, host)
     }
 
     /** Refresh stored metadata (name/UA/proxy edits) for a live account. */
@@ -502,11 +603,16 @@ object WebEngine {
     ) {
         val webView = obtain(context, account, host)
         webView.onResume()
+        // Broadcast targets are usually detached: give the view real
+        // bounds before any load so the page boots with a real viewport,
+        // not 0x0 (v0.2.3 blank-page root cause).
+        ensureSized(webView)
         applyProxyFor(account) {
             val diag = diagnostics(account.id)
             val needsLoad = webView.url.isNullOrBlank() || webView.url == "about:blank"
             if (needsLoad) {
                 diag.loadStartedAt = System.currentTimeMillis()
+                diag.loadedAtZeroSize = webView.width <= 0 || webView.height <= 0
                 webView.loadUrl(account.url)
             }
             // Wait (bounded) for the page to be usable, then insert + send.
@@ -696,6 +802,8 @@ object WebEngine {
         diag.loadStartedAt = System.currentTimeMillis()
         diag.commitVisible = false
         diag.pageFinished = false
+        ensureSized(webView)
+        diag.loadedAtZeroSize = webView.width <= 0 || webView.height <= 0
         webView.loadUrl(url)
     }
 

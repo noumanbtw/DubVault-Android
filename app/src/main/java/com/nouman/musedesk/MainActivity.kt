@@ -514,6 +514,7 @@ class MainActivity : Activity(), WebEngine.Host {
     }
 
     private fun showDiagnostics(account: Account) {
+        WebEngine.refreshViewSize(account.id)
         val diag = WebEngine.diagnostics(account.id)
         val base = diag.summary(account)
         val dialog = AlertDialog.Builder(this)
@@ -1261,6 +1262,13 @@ class MainActivity : Activity(), WebEngine.Host {
             ),
         )
         popupOverlay = overlay
+        // Zero-size guard (v0.2.3): a popup laid out at 0x0 paints blank.
+        popup.post {
+            if (popup.width <= 0 || popup.height <= 0) {
+                overlay.requestLayout()
+                popup.requestLayout()
+            }
+        }
     }
 
     override fun onClosePopup(popup: WebView) {
