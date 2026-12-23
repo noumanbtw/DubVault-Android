@@ -494,6 +494,7 @@ class MainActivity : Activity(), WebEngine.Host {
             "Open",
             "Edit / rename account",
             "Diagnostics",
+            "Open in external browser",
             "Clear site data (sign out)",
             "Delete account",
         )
@@ -504,8 +505,9 @@ class MainActivity : Activity(), WebEngine.Host {
                     0 -> openAccount(account)
                     1 -> showAddEdit(account)
                     2 -> showDiagnostics(account)
-                    3 -> confirmClearData(account)
-                    4 -> confirmDelete(account)
+                    3 -> onExternalLink(account.url)
+                    4 -> confirmClearData(account)
+                    5 -> confirmDelete(account)
                 }
             }
             .show()
@@ -513,9 +515,10 @@ class MainActivity : Activity(), WebEngine.Host {
 
     private fun showDiagnostics(account: Account) {
         val diag = WebEngine.diagnostics(account.id)
-        AlertDialog.Builder(this)
+        val base = diag.summary(account)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("${account.name} — diagnostics")
-            .setMessage(diag.summary(account))
+            .setMessage("$base\n\nProbing page…")
             .setPositiveButton("Reload page") { _, _ ->
                 if (WebEngine.peek(account.id) != null) {
                     WebEngine.loadHome(account)
@@ -524,8 +527,26 @@ class MainActivity : Activity(), WebEngine.Host {
                     openAccount(account)
                 }
             }
+            .setNeutralButton("Load test page") { _, _ ->
+                // Isolation test: if example.com renders but the account
+                // site doesn't, the plumbing is fine and the site is the
+                // problem (and vice versa).
+                if (screen != Screen.ACCOUNT) openAccount(account)
+                handler.postDelayed(
+                    { WebEngine.loadUrl(account, "https://example.com") }, 800,
+                )
+                toast("Loading example.com in ${account.name}")
+            }
             .setNegativeButton("Close", null)
             .show()
+        // Live JS probe: title/DOM/viewport — decisive when a page loads
+        // to 100% and still shows blank.
+        WebEngine.probe(account) { probeText ->
+            if (dialog.isShowing) {
+                dialog.findViewById<android.widget.TextView>(android.R.id.message)
+                    ?.text = "$base\n\n$probeText"
+            }
+        }
     }
 
     private fun confirmClearData(account: Account) {
@@ -807,7 +828,7 @@ class MainActivity : Activity(), WebEngine.Host {
             "Split with another account",
             "Broadcast to accounts",
             "Clear site data (sign out)",
-            "Open in browser",
+            "Open in external browser",
             "About MuseDesk",
         )
         AlertDialog.Builder(this)

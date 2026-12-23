@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.http.SslError
 import android.net.Uri
 import android.os.Handler
@@ -11,10 +12,12 @@ import android.os.Looper
 import android.os.Message
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.HttpAuthHandler
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.ServiceWorkerController
 import android.webkit.SslErrorHandler
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -33,6 +36,8 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.nouman.musedesk.model.Account
 import com.nouman.musedesk.model.Broadcast
+import com.nouman.musedesk.model.ConsoleLog
+import com.nouman.musedesk.model.DiagProbe
 import com.nouman.musedesk.model.ProxyPolicy
 import com.nouman.musedesk.model.UaPolicy
 import java.util.concurrent.Executors
@@ -88,6 +93,8 @@ object WebEngine {
         var lastHttpError: String? = null,
         var rendererRestarts: Int = 0,
         var userAgent: String? = null,
+        /** Last ~20 page console messages — JS boot errors land here. */
+        val consoleLog: ConsoleLog = ConsoleLog(),
     ) {
         fun summary(account: Account): String = buildString {
             append("Account: ${account.name}\n")
@@ -105,7 +112,14 @@ object WebEngine {
             append("Renderer restarts: $rendererRestarts\n")
             lastError?.let { append("Last error: $it\n") }
             lastHttpError?.let { append("Last HTTP error: $it\n") }
-            userAgent?.let { append("User agent: $it") }
+            userAgent?.let { append("User agent: $it\n") }
+            val console = consoleLog.snapshot()
+            if (console.isEmpty()) {
+                append("Console: (no messages)")
+            } else {
+                append("Console (last ${console.size}):")
+                console.takeLast(8).forEach { append("\n· $it") }
+            }
         }.trim()
     }
 
@@ -579,13 +593,23 @@ object WebEngine {
             // WebView providers; presets are well-known https sites.
             safeBrowsingEnabled = false
             cacheMode = WebSettings.LOAD_DEFAULT
+            // Never let the system font scale inflate page text (default is
+            // already 100; explicit so a future edit can't drift it).
+            textZoom = 100
             // Rasterise offscreen so a kept-alive account paints instantly
             // (and at all) when re-attached.
             offscreenPreRaster = true
         }
+        // Pages theme themselves. Algorithmic darkening (v0.2.1 had it
+        // ALLOWED) can force-darken a light SPA into invisibility on some
+        // providers — off, always, for account and popup WebViews alike.
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
-            runCatching { WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, true) }
+            runCatching { WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, false) }
         }
+        // White until the page paints its own background: blank-vs-painted
+        // stays visible against the ivory stage instead of blending in.
+        webView.setBackgroundColor(Color.WHITE)
+        ensureServiceWorkerSettings()
         runCatching {
             // Platform API (26+): keep the renderer important even when the
             // account is not visible, so switching back is instant.
@@ -618,6 +642,61 @@ object WebEngine {
         webView.settings.builtInZoomControls = true
         webView.settings.displayZoomControls = false
         webView.setInitialScale(0)
+    }
+
+    private var serviceWorkerConfigured = false
+
+    /**
+     * SPA service workers must be allowed to run and cache: content access
+     * on (some PWAs fetch app-shell assets through it), normal cache mode.
+     * Process-wide, so configure once.
+     */
+    private fun ensureServiceWorkerSettings() {
+        if (serviceWorkerConfigured) return
+        serviceWorkerConfigured = true
+        runCatching {
+            ServiceWorkerController.getInstance().serviceWorkerWebSettings.apply {
+                allowContentAccess = true
+                cacheMode = WebSettings.LOAD_DEFAULT
+            }
+        }
+    }
+
+    /**
+     * Live JS probe of the account's page for Diagnostics: title, DOM size,
+     * viewport, service-worker presence. Callback gets the formatted block
+     * (or a plain "no reply" line) on the main thread.
+     */
+    fun probe(account: Account, callback: (String) -> Unit) {
+        val webView = alive[account.id]
+        if (webView == null) {
+            callback("Page probe: account not open yet")
+            return
+        }
+        var done = false
+        fun finish(text: String) {
+            if (done) return
+            done = true
+            callback(text)
+        }
+        mainHandler.postDelayed(
+            { finish("Page probe: timed out after 4 s (JS not answering)") }, 4_000,
+        )
+        runCatching {
+            webView.evaluateJavascript(DiagProbe.SCRIPT) { raw ->
+                finish(DiagProbe.format(DiagProbe.parse(raw)))
+            }
+        }.onFailure { finish("Page probe: failed to run (${it.message})") }
+    }
+
+    /** Loads an arbitrary URL in the account's WebView (test page). */
+    fun loadUrl(account: Account, url: String) {
+        val webView = alive[account.id] ?: return
+        val diag = diagnostics(account.id)
+        diag.loadStartedAt = System.currentTimeMillis()
+        diag.commitVisible = false
+        diag.pageFinished = false
+        webView.loadUrl(url)
     }
 
     private fun applyUa(webView: WebView, account: Account, url: String?) {
@@ -671,6 +750,7 @@ object WebEngine {
             diag.commitVisible = false
             diag.pageFinished = false
             diag.progress = 0
+            diag.consoleLog.clear()
             if (diag.loadStartedAt == 0L) diag.loadStartedAt = System.currentTimeMillis()
             host.onLoadStateChanged(accountId)
             // Server redirects can land on Google sign-in without passing
@@ -788,6 +868,18 @@ object WebEngine {
             host.onPageTitle(accountId, title)
         }
 
+        override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+            // JS boot errors surface here — the decisive evidence when a
+            // page loads to 100% and still shows blank.
+            diagnostics(accountId).consoleLog.add(
+                level = consoleMessage.messageLevel()?.name ?: "LOG",
+                message = consoleMessage.message() ?: "",
+                line = consoleMessage.lineNumber(),
+                source = consoleMessage.sourceId(),
+            )
+            return true
+        }
+
         override fun onShowFileChooser(
             webView: WebView,
             filePathCallback: ValueCallback<Array<Uri>?>,
@@ -823,8 +915,15 @@ object WebEngine {
                 javaScriptCanOpenWindowsAutomatically = true
                 safeBrowsingEnabled = false
                 offscreenPreRaster = true
+                textZoom = 100
                 userAgentString = view.settings.userAgentString
             }
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+                runCatching {
+                    WebSettingsCompat.setAlgorithmicDarkeningAllowed(popup.settings, false)
+                }
+            }
+            popup.setBackgroundColor(Color.WHITE)
             popup.setLayerType(View.LAYER_TYPE_HARDWARE, null)
             popup.webViewClient = AccountClient(accountId, host)
             popup.webChromeClient = object : WebChromeClient() {
@@ -833,6 +932,15 @@ object WebEngine {
                 }
                 override fun onProgressChanged(v: WebView, p: Int) {
                     host.onProgress(accountId, p)
+                }
+                override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                    diagnostics(accountId).consoleLog.add(
+                        level = consoleMessage.messageLevel()?.name ?: "LOG",
+                        message = consoleMessage.message() ?: "",
+                        line = consoleMessage.lineNumber(),
+                        source = consoleMessage.sourceId(),
+                    )
+                    return true
                 }
                 override fun onPermissionRequest(request: PermissionRequest) {
                     host.onWebPermissionRequest(request)
